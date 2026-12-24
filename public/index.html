@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Live name wheel</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
+<style>
+:root{color-scheme:light;--sun:#ffc629;--ink:#23123a;--red:#e8303a;--card:#fff6da}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:var(--sun);color:var(--ink);font:600 16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1180px;margin:auto;padding:24px 20px 40px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px 48px;align-items:center}
+h1,h2,#banner,#spin{font-family:"Lilita One",Impact,sans-serif;font-weight:400;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:22px}
+#stage{position:relative;width:min(100%,78vh);margin:auto;padding-top:30px}
+canvas{display:block;width:100%;aspect-ratio:1}
+#pin{position:absolute;top:0;left:50%;width:44px;margin-left:-22px;z-index:1}
+#banner{min-height:2.2em;font-size:clamp(24px,3.6vw,36px);text-align:center;display:grid;place-items:center;overflow-wrap:anywhere}
+#banner.win{color:#fff;background:var(--red);border-radius:14px;padding:10px 18px;animation:pop .35s}
+@keyframes pop{from{transform:scale(.7)}60%{transform:scale(1.06)}}
+aside{display:grid;gap:20px}form{display:flex;gap:8px;flex-wrap:wrap}
+input[type=text]{flex:1 1 160px;font:inherit;min-height:48px;padding:0 14px;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink)}
+button{font:800 16px Nunito,system-ui,sans-serif;min-height:48px;padding:0 18px;border:3px solid var(--ink);border-radius:12px;background:var(--card);color:var(--ink);cursor:pointer}
+button.main{background:var(--ink);color:#fff}#spin{width:100%;min-height:68px;font-size:30px;background:var(--red);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}:focus-visible{outline:4px solid #1c4ed8;outline-offset:2px}
+ul{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px;max-height:260px;overflow:auto}
+li{display:flex;align-items:center;gap:4px;background:var(--card);border-radius:10px;padding:6px 12px;overflow-wrap:anywhere}
+li.me{background:var(--ink);color:#fff}li.out{opacity:.6;text-decoration:line-through}
+li button{min-height:32px;min-width:32px;padding:0;border:0;background:none;color:inherit;font-size:20px}
+p{margin:0}#host{display:grid;gap:14px}#share{display:flex;gap:16px;align-items:center;background:var(--card);border-radius:14px;padding:14px}
+#qr{flex:none;width:112px}#qr:empty{display:none}#qr svg{display:block;width:100%;height:auto}#link{overflow-wrap:anywhere;font-weight:800}
+label.check{display:flex;gap:10px;align-items:center;min-height:44px}label.check input{width:22px;height:22px;accent-color:var(--ink)}
+#err{color:#9c0d18;font-weight:800}.row{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr);padding-top:16px}#stage{width:min(100%,56vh)}}
+@media(prefers-reduced-motion:reduce){#banner.win{animation:none}}
+</style></head><body>
+<main>
+<section>
+  <div id="stage"><svg id="pin" viewBox="0 -10 44 66" aria-hidden="true"><path d="M22 54 4 22a20 20 0 1 1 36 0Z" fill="#e8303a" stroke="#23123a" stroke-width="4" stroke-linejoin="round"/><circle cx="22" cy="19" r="6" fill="#fff"/></svg>
+  <canvas id="wheel" role="img" aria-label="Wheel of names"></canvas></div>
+  <div id="banner" role="status">Connecting…</div>
+</section>
+<aside>
+  <h1>Live name wheel</h1>
+  <form id="join"><input type="text" id="name" maxlength="18" placeholder="Your name" aria-label="Your name" autocomplete="off"><button class="main">Join the wheel</button></form>
+  <div id="joined" class="row" hidden><p>You're on the wheel as <b id="me"></b>. Close this page and your name drops off.</p><button id="leave">Leave</button></div>
+  <p id="err" role="alert" hidden></p>
+  <div id="host" hidden>
+    <button id="spin">Spin</button>
+    <div class="row"><label class="check"><input type="checkbox" id="sitout"> Winners sit out later spins</label><button id="reset" hidden>Bring winners back</button></div>
+    <div id="share"><div id="qr"></div><div><p id="how">Players on your Wi-Fi join at</p><p id="link"></p></div></div>
+  </div>
+  <div><h2 id="count">Nobody here yet</h2><ul id="list"></ul></div>
+</aside>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>{
+const $ = i => document.getElementById(i), TAU = Math.PI * 2;
+const COLORS = [['#e8303a','#fff'],['#fff6da','#23123a'],['#1c4ed8','#fff'],['#ff8fb8','#23123a'],['#0b8a83','#fff']];
+const calm = matchMedia('(prefers-reduced-motion:reduce)');
+const host = (decodeURIComponent(location.hash).match(/^#host-(.+)$/) || [])[1];
+let me = null, es, st = { players: [] }, rot = 0, spinning = null, raf, retry;
+try { me = JSON.parse(sessionStorage.wheel || 'null'); } catch {}
+const save = v => { me = v; try { v ? sessionStorage.wheel = JSON.stringify(v) : sessionStorage.removeItem('wheel'); } catch {} };
+
+const post = async (url, body) => {
+  const r = await fetch(url, { method: 'POST', body: JSON.stringify(body) }), d = await r.json();
+  if (!r.ok) throw Error(d.error);
+  return d;
+};
+const fail = e => { $('err').textContent = e ? (e instanceof TypeError ? "Can't reach the wheel. Is it still running?" : e.message) : ''; $('err').hidden = !e; };
+const act = (url, body = {}) => post(url, { host, ...body }).then(() => fail(), fail);
+
+function draw() {
+  const c = $('wheel'), px = Math.round(c.clientWidth * (devicePixelRatio || 1));
+  if (c.width !== px) c.width = c.height = px;
+  const names = spinning ? spinning.names : st.players.filter(p => !p.out).map(p => p.name);
+  const g = c.getContext('2d'), R = px / 2, r = R * .93, n = names.length, seg = TAU / (n || 1);
+  g.clearRect(0, 0, px, px); g.save(); g.translate(R, R);
+  g.fillStyle = '#23123a'; g.beginPath(); g.arc(0, 0, R, 0, TAU); g.fill();
+  g.save(); g.rotate(rot);
+  if (!n) { g.fillStyle = '#fff6da'; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); }
+  names.forEach((name, i) => {
+    const [bg, fg] = COLORS[n > 1 && i === n - 1 && i % 5 === 0 ? 2 : i % 5];
+    g.fillStyle = bg; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, r, i * seg, (i + 1) * seg); g.fill();
+    g.save(); g.rotate((i + .5) * seg); g.fillStyle = fg; g.textAlign = 'right'; g.textBaseline = 'middle';
+    let size = Math.min(R * .13, seg * r * .62);
+    g.font = `${size}px "Lilita One",Impact,sans-serif`;
+    const w = g.measureText(name).width, room = r * .7;
+    if (w > room) g.font = `${size * room / w}px "Lilita One",Impact,sans-serif`;
+    g.fillText(name, r * .94, 0); g.restore();
+  });
+  g.restore();
+  g.fillStyle = '#ffc629';
+  for (let i = 0; i < 24; i++) { g.beginPath(); g.arc(Math.cos(i * TAU / 24) * R * .965, Math.sin(i * TAU / 24) * R * .965, R * .014, 0, TAU); g.fill(); }
+  g.fillStyle = '#23123a'; g.beginPath(); g.arc(0, 0, R * .15, 0, TAU); g.fill();
+  g.fillStyle = '#ffc629'; g.beginPath(); g.arc(0, 0, R * .1, 0, TAU); g.fill();
+  g.restore();
+}
+
+function animate(s) {
+  cancelAnimationFrame(raf);
+  spinning = s;
+  const begin = performance.now() - s.elapsed, from = rot % TAU;
+  // Turn until the winning slice sits under the pin at the top.
+  const stop = -Math.PI / 2 - (s.index + s.jitter) * TAU / s.names.length;
+  const to = stop + TAU * (Math.ceil((from - stop) / TAU) + 7);
+  const step = now => {
+    const t = Math.min(1, Math.max(0, (now - begin) / s.ms));
+    rot = calm.matches ? to : from + (to - from) * (1 - (1 - t) ** 4);
+    draw();
+    if (t < 1 && !calm.matches) raf = requestAnimationFrame(step);
+  };
+  step(performance.now());
+}
+
+function render() {
+  const live = st.players, on = live.filter(p => !p.out), b = $('banner'), w = st.lastWinner;
+  if (st.spin) { if (spinning?.id !== st.spin.id) animate(st.spin); }
+  else {
+    if (spinning) { cancelAnimationFrame(raf); rot = -Math.PI / 2 - (spinning.index + spinning.jitter) * TAU / spinning.names.length; spinning = null; }
+    draw();
+  }
+  b.className = !st.spin && w ? 'win' : '';
+  b.textContent = st.spin ? 'Spinning…' : w ? (w.left ? `${w.name} won, but left. Spin again!` : w.pid === me?.pid ? `You win, ${w.name}!` : `${w.name} wins!`)
+    : on.length > 1 ? 'Ready to spin' : 'Waiting for players';
+  $('count').textContent = live.length ? `${live.length} here now` : 'Nobody here yet';
+  $('list').replaceChildren(...live.map(p => {
+    const li = document.createElement('li');
+    li.textContent = p.name + (p.pid === me?.pid ? ' (you)' : '');
+    li.className = (p.pid === me?.pid ? 'me ' : '') + (p.out ? 'out' : '');
+    if (host) { const x = document.createElement('button'); x.textContent = '×'; x.ariaLabel = `Remove ${p.name}`; x.onclick = () => act('/kick', { pid: p.pid }); li.append(x); }
+    return li;
+  }));
+  $('join').hidden = !!me; $('joined').hidden = !me; $('me').textContent = me?.name || '';
+  $('spin').disabled = !!st.spin || on.length < 2;
+  $('sitout').checked = !!st.sitOut; $('reset').hidden = !live.some(p => p.out);
+}
+
+function connect() {
+  clearTimeout(retry); es?.close();
+  const mine = es = new EventSource('/events' + (me ? '?id=' + me.id : ''));
+  mine.addEventListener('state', e => { st = JSON.parse(e.data); render(); });
+  // Dropped while asleep or offline: this page is back, so put the name back.
+  mine.addEventListener('gone', () => { mine.close(); const n = me?.name; save(null); n ? join(n) : connect(); });
+  mine.addEventListener('kicked', () => { save(null); fail(Error('The host took you off the wheel.')); connect(); });
+  mine.onerror = () => { if (mine !== es) return; $('banner').className = ''; $('banner').textContent = 'Reconnecting…'; if (mine.readyState === 2) retry = setTimeout(connect, 2000); };
+}
+async function join(name) {
+  try { save(await post('/join', { name })); fail(); } catch (e) { fail(e); }
+  connect();
+}
+$('join').onsubmit = e => { e.preventDefault(); join($('name').value); };
+$('leave').onclick = async () => { const id = me.id; save(null); es.close(); await post('/leave', { id }).catch(() => {}); connect(); };
+$('spin').onclick = () => act('/spin');
+$('sitout').onchange = e => act('/sitout', { on: e.target.checked });
+$('reset').onclick = () => act('/reset');
+setInterval(() => me && post('/ping', { id: me.id }).catch(() => {}), 10000);
+addEventListener('pageshow', e => e.persisted && connect());
+addEventListener('hashchange', () => location.reload());
+if (host) post('/host', { host }).then(d => {
+  if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) { d.join = location.origin + '/'; $('how').textContent = 'Players join at'; }
+  $('host').hidden = false; $('link').textContent = d.join;
+  if (window.qrcode) { const q = qrcode(0, 'M'); q.addData(d.join); q.make(); $('qr').innerHTML = q.createSvgTag({ scalable: true, margin: 0 }); }
+}, fail);
+const ro = new ResizeObserver(draw); ro.observe($('wheel'));
+document.fonts?.load('20px "Lilita One"').then(draw, () => {});
+connect();
+}</script></body></html>

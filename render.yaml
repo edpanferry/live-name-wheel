@@ -1,0 +1,12 @@
+# Players live in memory, so this must stay at one instance.
+services:
+  - type: web
+    name: live-name-wheel
+    runtime: node
+    plan: free
+    numInstances: 1
+    buildCommand: "true"
+    startCommand: node server.js
+    envVars:
+      - key: HOST_KEY
+        generateValue: true
