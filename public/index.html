@@ -7,7 +7,7 @@
 :root{color-scheme:light;--sun:#ffc629;--ink:#23123a;--red:#e8303a;--card:#fff6da}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;min-height:100vh;background:var(--sun);color:var(--ink);font:600 16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
-main{max-width:1180px;margin:auto;padding:24px 20px 40px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px 48px;align-items:center}
+main{max-width:1180px;margin:auto;padding:24px 20px 40px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px 48px;align-items:start}main>section{position:sticky;top:16px}
 h1,h2,#banner,#spin{font-family:"Lilita One",Impact,sans-serif;font-weight:400;line-height:1.05;margin:0}
 h1{font-size:clamp(32px,5vw,48px)}h2{font-size:22px}
 #stage{position:relative;width:min(100%,78vh);margin:auto;padding-top:30px}
@@ -29,8 +29,15 @@ p{margin:0}#host{display:grid;gap:14px}#share{display:flex;gap:16px;align-items:
 #qr{flex:none;width:112px}#qr:empty{display:none}#qr svg{display:block;width:100%;height:auto}#link{overflow-wrap:anywhere;font-weight:800}
 label.check{display:flex;gap:10px;align-items:center;min-height:44px}label.check input{width:22px;height:22px;accent-color:var(--ink)}
 #err{color:#9c0d18;font-weight:800}.row{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-@media(max-width:760px){main{grid-template-columns:minmax(0,1fr);padding-top:16px}#stage{width:min(100%,56vh)}}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr);padding-top:16px}main>section{position:static}#stage{width:min(100%,56vh)}}
 @media(prefers-reduced-motion:reduce){#banner.win{animation:none}}
+fieldset{border:0;padding:0;margin:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}legend{font-weight:800;padding:0 0 6px}
+fieldset label{display:grid;place-items:center;text-align:center;min-height:48px;padding:4px 8px;border:3px solid var(--ink);border-radius:12px;background:var(--card);font-weight:800;cursor:pointer}
+fieldset input{position:absolute;opacity:0}fieldset label:has(:checked){background:var(--ink);color:#fff}fieldset label:has(:focus-visible){outline:4px solid #1c4ed8;outline-offset:2px}
+textarea{width:100%;font:inherit;padding:10px 14px;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);resize:vertical}
+#prizeBox{display:grid;gap:8px}#prizeBox>label:first-child{font-weight:800}
+#results ul{flex-direction:column;flex-wrap:nowrap}#results li{justify-content:space-between;gap:10px;flex:none}#results small{display:block;font-size:13px}#results li button{font-size:14px;padding:0 8px;text-decoration:underline;flex:none}
+.go{width:100%;min-height:68px;font:400 30px/1.05 "Lilita One",Impact,sans-serif;background:var(--red);color:#fff}
 </style></head><body>
 <main>
 <section>
@@ -41,13 +48,20 @@ label.check{display:flex;gap:10px;align-items:center;min-height:44px}label.check
 <aside>
   <h1>Live name wheel</h1>
   <form id="join"><input type="text" id="name" maxlength="18" placeholder="Your name" aria-label="Your name" autocomplete="off"><button class="main">Join the wheel</button></form>
-  <div id="joined" class="row" hidden><p>You're on the wheel as <b id="me"></b>. Close this page and your name drops off.</p><button id="leave">Leave</button></div>
+  <div id="joined" class="row" hidden><p><span id="as"></span> <b id="me"></b>. <span id="bye"></span></p><button id="leave">Leave</button></div>
+  <div id="turn" hidden><button id="mySpin" class="go">Spin for a prize</button><p id="turnNote"></p></div>
   <p id="err" role="alert" hidden></p>
   <div id="host" hidden>
+    <fieldset id="modes"><legend>What goes on the wheel?</legend><label><input type="radio" name="mode" id="mPlayers" value="players">Players</label><label><input type="radio" name="mode" id="mPrizes" value="prizes">Prizes</label></fieldset>
+    <form id="prizeBox" hidden><label for="prizes">Prizes, one per line</label><textarea id="prizes" rows="6"></textarea>
+      <p>Repeat a line to make that prize more likely.</p>
+      <label class="check"><input type="checkbox" id="oneEach"> Take each prize off once it's won</label>
+      <button id="savePrizes">Save prizes</button></form>
     <button id="spin">Spin</button>
-    <div class="row"><label class="check"><input type="checkbox" id="sitout"> Winners sit out later spins</label><button id="reset" hidden>Bring winners back</button></div>
+    <div class="row" id="sitRow"><label class="check"><input type="checkbox" id="sitout"> Winners sit out later spins</label><button id="reset" hidden>Bring winners back</button></div>
     <div id="share"><div id="qr"></div><div><p id="how">Players on your Wi-Fi join at</p><p id="link"></p></div></div>
   </div>
+  <div id="results" hidden><h2 id="rCount"></h2><ul id="rList"></ul><div class="row" id="rTools" hidden><button id="csv">Download results</button><button id="clear">Start a new round</button></div></div>
   <div><h2 id="count">Nobody here yet</h2><ul id="list"></ul></div>
 </aside>
 </main>
@@ -57,7 +71,7 @@ const $ = i => document.getElementById(i), TAU = Math.PI * 2;
 const COLORS = [['#e8303a','#fff'],['#fff6da','#23123a'],['#1c4ed8','#fff'],['#ff8fb8','#23123a'],['#0b8a83','#fff']];
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
 const host = (decodeURIComponent(location.hash).match(/^#host-(.+)$/) || [])[1];
-let me = null, es, st = { players: [] }, rot = 0, spinning = null, raf, retry;
+let me = null, es, st = { players: [], records: [], prizes: [], mode: 'players' }, rot = 0, spinning = null, raf, retry;
 try { me = JSON.parse(sessionStorage.wheel || 'null'); } catch {}
 const save = v => { me = v; try { v ? sessionStorage.wheel = JSON.stringify(v) : sessionStorage.removeItem('wheel'); } catch {} };
 
@@ -67,12 +81,14 @@ const post = async (url, body) => {
   return d;
 };
 const fail = e => { $('err').textContent = e ? (e instanceof TypeError ? "Can't reach the wheel. Is it still running?" : e.message) : ''; $('err').hidden = !e; };
+const store = (k, v) => { try { if (v === undefined) return localStorage[k]; localStorage[k] = v; } catch {} };
+let landed = null, dirty = false, restoring = false;
 const act = (url, body = {}) => post(url, { host, ...body }).then(() => fail(), fail);
 
 function draw() {
   const c = $('wheel'), px = Math.round(c.clientWidth * (devicePixelRatio || 1));
   if (c.width !== px) c.width = c.height = px;
-  const names = spinning ? spinning.names : st.players.filter(p => !p.out).map(p => p.name);
+  const names = spinning ? spinning.names : st.mode === 'prizes' ? landed || st.prizes : st.players.filter(p => !p.out).map(p => p.name);
   const g = c.getContext('2d'), R = px / 2, r = R * .93, n = names.length, seg = TAU / (n || 1);
   g.clearRect(0, 0, px, px); g.save(); g.translate(R, R);
   g.fillStyle = '#23123a'; g.beginPath(); g.arc(0, 0, R, 0, TAU); g.fill();
@@ -113,14 +129,16 @@ function animate(s) {
 }
 
 function render() {
-  const live = st.players, on = live.filter(p => !p.out), b = $('banner'), w = st.lastWinner;
+  const prize = st.mode === 'prizes', live = st.players, on = live.filter(p => !p.out), b = $('banner'), w = st.lastWinner;
   if (st.spin) { if (spinning?.id !== st.spin.id) animate(st.spin); }
   else {
-    if (spinning) { cancelAnimationFrame(raf); rot = -Math.PI / 2 - (spinning.index + spinning.jitter) * TAU / spinning.names.length; spinning = null; }
+    if (spinning) { cancelAnimationFrame(raf); rot = -Math.PI / 2 - (spinning.index + spinning.jitter) * TAU / spinning.names.length; landed = spinning.names; spinning = null; }
+    if (!st.lastWinner || !prize) landed = null;
     draw();
   }
   b.className = !st.spin && w ? 'win' : '';
-  b.textContent = st.spin ? 'Spinning…' : w ? (w.left ? `${w.name} won, but left. Spin again!` : w.pid === me?.pid ? `You win, ${w.name}!` : `${w.name} wins!`)
+  b.textContent = st.spin ? (st.spin.by ? `${st.spin.by} is spinning…` : 'Spinning…')
+    : prize ? (w ? `${w.name} got: ${w.prize}` : st.prizes.length ? 'One spin each' : 'All the prizes are gone') : w ? (w.left ? `${w.name} won, but left. Spin again!` : w.pid === me?.pid ? `You win, ${w.name}!` : `${w.name} wins!`)
     : on.length > 1 ? 'Ready to spin' : 'Waiting for players';
   $('count').textContent = live.length ? `${live.length} here now` : 'Nobody here yet';
   $('list').replaceChildren(...live.map(p => {
@@ -131,37 +149,93 @@ function render() {
     return li;
   }));
   $('join').hidden = !!me; $('joined').hidden = !me; $('me').textContent = me?.name || '';
+  $('as').textContent = prize ? "You're playing as" : "You're on the wheel as";
+  $('bye').textContent = prize ? '' : 'Close this page and your name drops off.';
+  document.querySelector('#join button').textContent = prize ? 'Join to spin' : 'Join the wheel';
+  // Prize mode: my turn, and everyone's results.
+  const done = st.records.filter(x => x.rid !== st.spin?.rid), mine = st.mine, busy = mine && mine.rid === st.spin?.rid;
+  $('turn').hidden = !prize || !me; $('mySpin').hidden = !!mine;
+  $('mySpin').disabled = !!st.spin || !st.hostHere || !st.prizes.length;
+  $('turnNote').textContent = busy ? 'Good luck!' : mine ? `This device has had its spin. ${mine.name} got: ${mine.prize}` : !st.prizes.length ? 'All the prizes are gone.' : !st.hostHere ? 'You can spin once the host has their page open.' : st.spin ? 'You can go after this spin.' : 'You get one spin.';
+  $('results').hidden = !prize; $('rCount').textContent = `Results: ${st.spins - (st.spin?.rid ? 1 : 0)}`;
+  const all = st.host?.records || [], full = st.host ? all.filter(x => x.rid !== st.spin?.rid) : done;
+  $('rList').replaceChildren(...full.slice().reverse().map(x => {
+    const li = document.createElement('li'), t = document.createElement('div'), n = document.createElement('b');
+    n.textContent = x.name; t.append(n, ' got: ' + x.prize);
+    const twin = st.host && all.find(y => y !== x && y.net === x.net && y.at < x.at);
+    if (twin) { const m = document.createElement('small'); m.textContent = `Same network and browser type as ${twin.name}`; t.append(m); }
+    li.append(t);
+    if (st.host) { const u = document.createElement('button'); u.textContent = 'Allow again'; u.ariaLabel = `Let ${x.name} spin again and remove this result`; u.onclick = () => act('/respin', { rid: x.rid }); li.append(u); }
+    return li;
+  }));
+  $('rTools').hidden = !st.host || !full.length;
+  $('spin').hidden = $('sitRow').hidden = prize; $('prizeBox').hidden = !prize;
+  $(prize ? 'mPrizes' : 'mPlayers').checked = true; $('modes').disabled = !!st.spin;
+  if (st.host && !dirty) { $('prizes').value = st.host.prizes.join('\n'); $('oneEach').checked = st.host.oneEach; }
+  $('savePrizes').disabled = !dirty || !!st.spin;
   $('spin').disabled = !!st.spin || on.length < 2;
   $('sitout').checked = !!st.sitOut; $('reset').hidden = !live.some(p => p.out);
 }
 
+// This page keeps the host's copy of the results. If the server restarted, hand it back.
+async function backup() {
+  if (!st.host || restoring) return;
+  let old; try { old = JSON.parse(store('wheelBackup') || 'null'); } catch {}
+  if (old && old.epoch !== st.host.epoch) {
+    restoring = true;
+    try { old.epoch = (await post('/restore', { ...old, host })).epoch; store('wheelBackup', JSON.stringify(old)); }
+    catch (e) { fail(e); } finally { restoring = false; }
+    return backupLater();
+  }
+  if (st.host.epoch) store('wheelBackup', JSON.stringify(st.host));
+}
+const backupLater = () => setTimeout(backup, 500);
+
 function connect() {
   clearTimeout(retry); es?.close();
-  const mine = es = new EventSource('/events' + (me ? '?id=' + me.id : ''));
-  mine.addEventListener('state', e => { st = JSON.parse(e.data); render(); });
+  const mine = es = new EventSource('/events?' + (host ? 'host&' : '') + (me ? 'id=' + me.id : ''));
+  mine.addEventListener('state', e => { st = JSON.parse(e.data); render(); backup(); });
   // Dropped while asleep or offline: this page is back, so put the name back.
   mine.addEventListener('gone', () => { mine.close(); const n = me?.name; save(null); n ? join(n) : connect(); });
   mine.addEventListener('kicked', () => { save(null); fail(Error('The host took you off the wheel.')); connect(); });
   mine.onerror = () => { if (mine !== es) return; $('banner').className = ''; $('banner').textContent = 'Reconnecting…'; if (mine.readyState === 2) retry = setTimeout(connect, 2000); };
 }
 async function join(name) {
-  try { save(await post('/join', { name })); fail(); } catch (e) { fail(e); }
+  try { const d = await post('/join', { name, dev: store('wheelDevice') }); store('wheelDevice', d.dev); save({ id: d.id, pid: d.pid, name: d.name }); fail(); } catch (e) { fail(e); }
   connect();
 }
 $('join').onsubmit = e => { e.preventDefault(); join($('name').value); };
 $('leave').onclick = async () => { const id = me.id; save(null); es.close(); await post('/leave', { id }).catch(() => {}); connect(); };
 $('spin').onclick = () => act('/spin');
 $('sitout').onchange = e => act('/sitout', { on: e.target.checked });
+$('mySpin').onclick = () => { $('mySpin').disabled = true; act('/prize-spin', { id: me.id }); };
+$('modes').onchange = e => act('/mode', { mode: e.target.value });
+$('prizeBox').oninput = () => { dirty = true; $('savePrizes').disabled = !!st.spin; };
+$('prizeBox').onsubmit = async e => {
+  e.preventDefault();
+  try { await post('/prizes', { host, prizes: $('prizes').value.split('\n'), oneEach: $('oneEach').checked }); dirty = false; fail(); render(); } catch (x) { fail(x); }
+};
+let sure;
+$('clear').onclick = () => {
+  if (!sure) { $('clear').textContent = 'Erase all results?'; sure = setTimeout(() => { sure = 0; $('clear').textContent = 'Start a new round'; }, 4000); return; }
+  clearTimeout(sure); sure = 0; $('clear').textContent = 'Start a new round'; act('/clear');
+};
+$('csv').onclick = () => {
+  const cell = v => '"' + String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"';
+  const rows = [['Name', 'Prize', 'Time'], ...st.host.records.filter(x => x.rid !== st.spin?.rid).map(x => [x.name, x.prize, new Date(x.at).toLocaleString()])];
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(x => x.map(cell).join(',')).join('\r\n')], { type: 'text/csv' }));
+  a.download = 'wheel-results.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
 $('reset').onclick = () => act('/reset');
 setInterval(() => me && post('/ping', { id: me.id }).catch(() => {}), 10000);
 addEventListener('pageshow', e => e.persisted && connect());
 addEventListener('hashchange', () => location.reload());
 if (host) post('/host', { host }).then(d => {
   if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) { d.join = location.origin + '/'; $('how').textContent = 'Players join at'; }
-  $('host').hidden = false; $('link').textContent = d.join;
+  connect(); $('host').hidden = false; $('link').textContent = d.join;
   if (window.qrcode) { const q = qrcode(0, 'M'); q.addData(d.join); q.make(); $('qr').innerHTML = q.createSvgTag({ scalable: true, margin: 0 }); }
-}, fail);
+}, e => { fail(e); connect(); });
+else connect();
 const ro = new ResizeObserver(draw); ro.observe($('wheel'));
 document.fonts?.load('20px "Lilita One"').then(draw, () => {});
-connect();
 }</script></body></html>
