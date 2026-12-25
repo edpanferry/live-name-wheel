@@ -84,7 +84,7 @@ main{padding-bottom:100px}body.home #chat{display:none}
 body:not(.home) h1{padding-right:52px}
 #qrBig{border:3px solid var(--ink);border-radius:20px;padding:20px;background:var(--card);color:var(--ink);text-align:center;width:min(520px,calc(100vw - 32px),calc(100dvh - 170px));min-width:260px;max-width:calc(100vw - 32px);overflow:auto}#qrBig::backdrop{background:#23123acc}
 #qrBig svg{display:block;width:100%;height:auto;background:#fff;border-radius:10px}#qrBig p{margin:12px 0 0;overflow-wrap:anywhere;font-weight:800}#qrBig .row{margin-bottom:12px;flex-wrap:nowrap}#qrBig .row button{width:48px;padding:0;font-size:22px;flex:none}#qrBig h2{margin:0}
-@media(min-width:1025px),(min-width:761px) and (orientation:landscape){main>section{top:24px;min-height:calc(100dvh - 48px);display:flex;flex-direction:column;justify-content:center}#stage{margin:0 auto;width:min(100%,max(240px,calc(100dvh - 230px)))}body.home main{align-items:center;padding-bottom:24px}}
+@media(min-width:1025px),(min-width:761px) and (orientation:landscape){main>section{top:24px;min-height:calc(100dvh - 48px);display:flex;flex-direction:column;justify-content:center}#stage{margin:0 auto;width:min(100%,max(240px,calc(100dvh - 250px)))}body.home main{align-items:center;padding-bottom:24px}}
 #about{display:none}body.home #about{display:block;background:var(--card);border-top:4px solid var(--ink)}#about>div{max-width:1360px;margin:auto;padding:48px 20px 40px}#about h2{font-size:clamp(28px,4vw,38px);margin-bottom:28px;text-align:left}#about dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px 48px;margin:0}#about dt{font-weight:800;font-size:19px;line-height:1.3}#about dd{margin:6px 0 0;max-width:60ch}#about p{margin:36px 0 0}#about a{color:inherit;font-weight:800}
 #keep{flex:none;max-width:100%}#copyHost{width:194px;padding-right:50px;text-align:left}#keep .note{left:0;right:auto;width:270px}#keep .note::after{right:auto;left:163px}#askRow{padding-right:50px}#askRow input{padding:0;flex:none}
 .when{min-height:40px;padding-right:50px}.when label{font-weight:800}input[type=datetime-local]{display:block;width:100%;min-width:0;flex:none;-webkit-appearance:none;appearance:none}#endBox{display:grid;gap:8px;margin:12px 0}#endBox .row{justify-content:flex-start}#ends{font-variant-numeric:tabular-nums;font-weight:800;margin:0 0 12px}body.home #ends{display:none}
@@ -98,6 +98,8 @@ body:not(.home) h1{padding-right:52px}
 .tt{position:absolute;z-index:7;right:0;bottom:calc(100% + 8px);padding:6px 10px;border-radius:9px;background:var(--ink);color:#fff;font-size:14px;line-height:1.3;white-space:nowrap;visibility:hidden;opacity:0;transition:opacity .12s;pointer-events:none}.act button:focus-visible+.tt{visibility:visible;opacity:1}@media(hover:hover){.act:hover .tt{visibility:visible;opacity:1}}
 .badge{display:inline-block;min-width:22px;margin-left:6px;padding:0 6px;border-radius:11px;background:var(--red);color:#fff;font-size:14px;line-height:22px}
 #spinBox label,#spinBox output{font-weight:800}#spinBox output{font-variant-numeric:tabular-nums}#spinLen{display:block;width:100%;height:44px;margin:0;accent-color:var(--red);cursor:pointer}
+#ends{display:flex;align-items:center;gap:12px;flex-wrap:wrap}#clock{display:flex;gap:8px}#clock span{display:grid;justify-items:center;min-width:54px;padding:8px 6px 6px;border-radius:12px;background:var(--ink);color:#fff;font-size:12px;line-height:1.2}#clock b{font:400 24px/1.05 "Lilita One",Impact,sans-serif}
+#banner{margin-top:20px}
 /* spacing */
 .pane{gap:20px}#host fieldset{gap:8px}#make,#enter{gap:12px}#make h2+p{margin-bottom:4px}#make .when{margin-top:6px}#make .go,#enter .main{margin-top:8px}#home{gap:24px}
 #prizeBox{gap:12px}#prizeBox h3{line-height:1.35}#savePrizes{margin-top:4px}#nameBox{gap:10px}#more>div{gap:16px;padding:8px 0 4px}#endBox{gap:10px}#more .when{min-height:36px}
@@ -134,10 +136,10 @@ body:not(.home) h1{padding-right:52px}
     <div id="mineBox" hidden><h2>Games you host</h2><ul id="games"></ul></div>
   </div>
   <div id="place" class="row"><p>Game code: <b id="codeNow"></b></p><a href="/">Main page</a></div>
-  <p id="ends" hidden></p>
+  <div id="ends" hidden><span id="endText"></span><div id="clock" role="timer" hidden><span><b></b>days</span><span><b></b>hrs</span><span><b></b>min</span><span><b></b>sec</span></div></div>
   <p id="err" role="alert" hidden></p>
   <form id="unlock" hidden><h2>Host password</h2><div class="ask"><input type="password" id="pw" maxlength="100" placeholder="Host password" aria-label="Host password" autocomplete="current-password"><button type="button" class="q" aria-label="About the host password" aria-describedby="note3">?</button><span class="note" id="note3" role="tooltip">This game is protected. Type its password to control the wheel.</span></div><button class="main">Unlock</button></form>
-  <div id="tabs" role="tablist" aria-label="Game sections" hidden><button role="tab" id="t-play" aria-controls="play">Play</button><button role="tab" id="t-host" aria-controls="host">Setup</button><button role="tab" id="t-invite" aria-controls="invite">Share</button><button role="tab" id="t-results" aria-controls="results">Results</button></div>
+  <div id="tabs" role="tablist" aria-label="Game sections" hidden><button role="tab" id="t-play" aria-controls="play">Play</button><button role="tab" id="t-crowd" aria-controls="crowd">People</button><button role="tab" id="t-host" aria-controls="host">Setup</button><button role="tab" id="t-invite" aria-controls="invite">Share</button><button role="tab" id="t-results" aria-controls="results">Results</button></div>
   <div id="play" class="pane">
   <form id="join"><input type="text" id="name" maxlength="18" placeholder="Your name" aria-label="Your name" autocomplete="off"><div class="ask" id="gField"><input type="tel" id="gcash" maxlength="20" placeholder="GCash number" aria-label="GCash number" autocomplete="tel" inputmode="tel"><button type="button" class="q" aria-label="About your GCash number" aria-describedby="note1">?</button><span class="note" id="note1" role="tooltip">Only the host sees your number, to send your prize. It’s deleted 7 days after your spin. Never share your MPIN or a one-time code with anyone.</span></div><button class="main">Join the wheel</button></form>
   <div id="joined" class="row" hidden><p><span id="as"></span> <b id="me"></b>. <span id="bye"></span></p><button id="leave">Leave</button></div>
@@ -149,6 +151,7 @@ body:not(.home) h1{padding-right:52px}
   <div id="wheelNames" hidden><h2 id="wCount"></h2><ul id="wList"></ul></div>
   <div id="people"><h2 id="count">Nobody here yet</h2><ul id="list"></ul></div>
   </div>
+  <div id="crowd" class="pane" hidden></div>
   <div id="host" class="pane" hidden>
     <fieldset id="modes"><legend>What goes on the wheel?</legend><label><input type="radio" name="mode" id="mPlayers" value="players">Players</label><label><input type="radio" name="mode" id="mPrizes" value="prizes">Prizes</label></fieldset>
     <fieldset id="source" hidden><legend>Whose names?</legend><label><input type="radio" name="source" id="sLive" value="live">People who join</label><label><input type="radio" name="source" id="sHand" value="hand">Names I type</label></fieldset>
@@ -288,11 +291,13 @@ const spaced = g => g.replace(/^(\d{4})(\d{3})(\d{4})$/, '$1 $2 $3');
 // The right side shows one section at a time. Players only get the ones they can use.
 let hosting = false, tab = 'play';
 try { tab = sessionStorage['wheelTab:' + code] || 'play'; } catch {}
-const tabList = () => ['play', ...(hosting ? ['host', 'invite'] : []), ...(st.mode === 'prizes' ? ['results'] : [])];
+const tabList = () => ['play', ...(hosting ? ['host', 'invite'] : ['crowd']), ...(st.mode === 'prizes' ? ['results'] : [])];
 function showTabs() {
   const list = tabList(), now = list.includes(tab) ? tab : 'play';
+  const place = $(hosting ? 'play' : 'crowd'); // the host keeps the names beside the Spin button; players get a tab for them
+  if ($('people').parentNode !== place) place.append($('wheelNames'), $('people'));
   $('tabs').hidden = list.length < 2;
-  for (const t of ['play', 'host', 'invite', 'results']) {
+  for (const t of ['play', 'crowd', 'host', 'invite', 'results']) {
     const b = $('t-' + t);
     $(t).hidden = t !== now; b.hidden = !list.includes(t); b.ariaSelected = t === now; b.tabIndex = t === now ? 0 : -1;
     if (list.length > 1) { $(t).role = 'tabpanel'; $(t).setAttribute('aria-labelledby', b.id); } else { $(t).role = null; $(t).removeAttribute('aria-labelledby'); }
@@ -308,16 +313,15 @@ $('tabs').onkeydown = e => {
 // End times are typed and shown in this device's own time zone.
 // Counts down by the server's clock (`endsIn`), so a device with the wrong time still shows it right.
 let endMark = 0;
-function leftText(ms) {
-  const s = Math.ceil(ms / 1000), d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60, two = n => String(n).padStart(2, '0');
-  return d ? `${d}d ${two(h)}h ${two(m)}m ${two(s % 60)}s` : h ? `${h}h ${two(m)}m ${two(s % 60)}s` : m ? `${m}m ${two(s % 60)}s` : `${s}s`;
-}
 function showEnd() {
-  const box = $('ends'), left = endMark - Date.now();
+  const box = $('ends'), run = !!st.endsAt && !st.over, s = Math.ceil(Math.max(0, endMark - Date.now()) / 1000);
   box.hidden = !st.endsAt;
   if (!st.endsAt) return;
-  box.title = st.over ? '' : 'Ends ' + whenText(st.endsAt);
-  box.textContent = st.over ? 'This game ended ' + whenText(st.endsAt) : 'Ends in ' + leftText(Math.max(0, left));
+  box.title = run ? 'Ends ' + whenText(st.endsAt) : '';
+  $('endText').textContent = run ? 'Ends in' : 'This game ended ' + whenText(st.endsAt);
+  $('clock').hidden = !run;
+  const parts = [Math.floor(s / 86400), Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60];
+  [...$('clock').children].forEach((c, i) => { c.firstChild.textContent = String(parts[i]).padStart(2, '0'); c.hidden = !i && !parts[0]; });
 }
 setInterval(() => {
   if (!st.endsAt || st.over) return;
@@ -387,6 +391,7 @@ function render() {
   $('wheelNames').hidden = !hand; $('people').hidden = hand && !live.length;
   $('wCount').textContent = st.names?.length ? `${on.length} ${on.length === 1 ? 'name' : 'names'} on the wheel` : 'No names on the wheel yet';
   $('wList').replaceChildren(...(hand ? st.names : []).map(p => { const li = document.createElement('li'); li.textContent = p.name; if (p.out) li.className = 'out'; return li; }));
+  $('t-crowd').textContent = live.length ? `People (${live.length})` : 'People';
   $('count').textContent = live.length ? `${live.length} here now` : 'Nobody here yet';
   $('list').replaceChildren(...live.map(p => {
     const li = document.createElement('li');
