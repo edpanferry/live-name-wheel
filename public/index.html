@@ -113,7 +113,6 @@ body.full #fullBtn{position:fixed;top:calc(14px + env(safe-area-inset-top));left
 @media(prefers-reduced-motion:reduce){#ratePop{animation:none}}
 .stars{display:flex;margin:4px 0 2px -8px}.stars button{width:44px;min-height:44px;padding:0;border:0;border-radius:10px;background:none}.stars svg{display:block;width:28px;height:28px;margin:auto;overflow:visible}.stars .off{fill:#fff;stroke:var(--ink);stroke-width:2;stroke-linejoin:round}.stars .on{fill:var(--ink)}
 ul.short{max-height:none}li.foldBox{padding:0;background:none}li .fold{min-height:36px;padding:0 14px;border-radius:999px;background:var(--ink);color:#fff;font-size:15px}
-#under{position:absolute;left:50%;top:calc(50% + 15px);transform:translate(-50%,-50%);max-width:74%;padding:.25em .8em;border:3px solid var(--ink);border-radius:999px;background:var(--card);font:400 clamp(20px,4.4vmin,40px)/1.2 "Lilita One",Impact,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 #limitBox{display:grid;gap:10px}#limitBox .row{justify-content:flex-start}#limit{width:100%;flex:none}
 /* spacing */
 .pane{gap:20px}#host fieldset{gap:8px}#make,#enter{gap:12px}#make h2+p{margin-bottom:4px}#make .when{margin-top:6px}#make .go,#enter .main{margin-top:8px}#home{gap:24px}
@@ -131,7 +130,7 @@ ul.short{max-height:none}li.foldBox{padding:0;background:none}li .fold{min-heigh
 <section>
   <button type="button" id="fullBtn" aria-label="Full screen" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="in" d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/><path class="out" d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"/></svg><span class="tt" aria-hidden="true">Full screen</span></button>
   <div id="stage"><svg id="pin" viewBox="0 -10 44 66" aria-hidden="true"><path d="M22 54 4 22a20 20 0 1 1 36 0Z" fill="#e8303a" stroke="#23123a" stroke-width="4" stroke-linejoin="round"/><circle cx="22" cy="19" r="6" fill="#fff"/></svg>
-  <canvas id="wheel" role="img" aria-label="Wheel of names"></canvas><div id="under" aria-hidden="true" hidden></div></div>
+  <canvas id="wheel" role="img" aria-label="Wheel of names"></canvas></div>
   <div id="banner" role="status">Connecting…</div>
   <button type="button" id="bigSpin" class="go" hidden>Spin</button>
   <div id="react" role="group" aria-label="Quick reactions"></div>
@@ -246,7 +245,16 @@ const act = (url, body = {}) => post(url, { host, ...body }).then(() => { fail()
 
 const face = document.createElement('canvas');
 let faceKey;
-const thin = (n, r) => n > 1 && TAU / n * r / (devicePixelRatio || 1) < 8; // slices too narrow for a readable name
+// When names would be smaller than this on the visitor's own screen, only the top half of the wheel
+// shows, with names at a readable size. The rest wait under a cover until the spin rolls them out.
+const READABLE = 10, FONT = 'px "Lilita One",Impact,sans-serif';
+let half = false;
+function nameSize(g, name, n, R, r) { // how big a name is drawn on its slice
+  const size = Math.min(R * .13, TAU / n * r * .62), room = r * .7;
+  g.font = size + FONT;
+  return Math.min(size, size * room / (g.measureText(name).width || 1));
+}
+const tooSmall = (n, r) => n > 1 && TAU / n * r * .62 < READABLE * (devicePixelRatio || 1);
 function paintFace(names, px, r) {
   face.width = face.height = px;
   const g = face.getContext('2d'), R = px / 2, n = names.length, seg = TAU / (n || 1);
@@ -255,45 +263,66 @@ function paintFace(names, px, r) {
   names.forEach((name, i) => {
     const [bg, fg] = COLORS[n > 1 && i === n - 1 && i % 5 === 0 ? 2 : i % 5];
     g.fillStyle = bg; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, r, i * seg, (i + 1) * seg); g.fill();
-    if (thin(n, r)) return; // the name under the pin is shown instead
     g.save(); g.rotate((i + .5) * seg); g.fillStyle = fg; g.textAlign = 'right'; g.textBaseline = 'middle';
-    let size = Math.min(R * .13, seg * r * .62);
-    g.font = `${size}px "Lilita One",Impact,sans-serif`;
-    const w = g.measureText(name).width, room = r * .7;
-    if (w > room) g.font = `${size * room / w}px "Lilita One",Impact,sans-serif`;
+    g.font = nameSize(g, name, n, R, r) + FONT;
     g.fillText(name, r * .94, 0); g.restore();
   });
 }
 // Who is on the wheel in players mode: the host's typed names, or whoever has joined.
 const entries = () => st.byHand ? st.names : st.players;
-let underAt = 0;
+const mod = (a, n) => (a % n + n) % n;
+const underPin = n => mod(-Math.PI / 2 - rot, TAU) / TAU * n; // place in the list, with the part of the slice
+function paintHalf(g, names, R, r) {
+  const n = names.length, m = Math.min(44, Math.max(16, Math.round(TAU * r / (34 * (devicePixelRatio || 1))))), step = TAU / m, lip = .14;
+  let at = underPin(n), nameOf = row => mod(row, n);
+  if (spinning?.roll) { // starts from the names on show and ends on the winner; the two lists meet halfway, at full speed
+    const { from, done, rows } = spinning.roll, end = Math.floor(from) - rows;
+    at = from + (end + spinning.jitter - from) * done;
+    nameOf = row => mod(row > end + rows / 2 ? row : row - end + spinning.index, n);
+  }
+  const reach = Math.ceil((Math.PI / 2 + lip) / step);
+  for (let row = Math.floor(at) - reach; row <= Math.floor(at) + reach; row++) {
+    const i = nameOf(row), [bg, fg] = COLORS[i === n - 1 && i % 5 === 0 ? 2 : i % 5], a = -Math.PI / 2 + (row - at) * step;
+    g.fillStyle = bg; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, r, a, a + step + .004); g.fill();
+    g.save(); g.rotate(a + step / 2); g.fillStyle = fg; g.textAlign = 'right'; g.textBaseline = 'middle';
+    g.font = nameSize(g, names[i], m, R, r) + FONT; g.fillText(names[i], r * .94, 0); g.restore();
+  }
+  const shade = g.createLinearGradient(0, -r * .3, 0, r * lip); // darker where names go under the cover
+  shade.addColorStop(0, 'rgba(35,18,58,0)'); shade.addColorStop(1, 'rgba(35,18,58,.6)');
+  g.fillStyle = shade; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill();
+  g.fillStyle = '#23123a'; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, r + 1, lip, Math.PI - lip); g.fill();
+  g.fillStyle = '#fff6da'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = R * .13 + FONT;
+  g.fillText(`+${n - Math.round((Math.PI + 2 * lip) / step)} more`, 0, r * .5);
+}
 function draw() {
   const c = $('wheel'), px = Math.round(c.clientWidth * (devicePixelRatio || 1));
   if (!px) return;
   if (c.width !== px) c.width = c.height = px;
   const names = spinning ? spinning.names : st.mode === 'prizes' ? landed || st.prizes : entries().filter(p => !p.out).map(p => p.name);
   const g = c.getContext('2d'), R = px / 2, r = R * .93;
-  g.clearRect(0, 0, px, px); g.save(); g.translate(R, R);
+  const key = px + document.fonts.status + names.join('\n'), fresh = key !== faceKey;
+  if (fresh) { faceKey = key; half = tooSmall(names.length, r); }
+  g.clearRect(0, 0, px, px);
+  g.save(); g.translate(R, R);
   g.fillStyle = '#23123a'; g.beginPath(); g.arc(0, 0, R, 0, TAU); g.fill();
   // The slices are painted once and then only turned, so a very full wheel still spins smoothly.
-  const key = px + document.fonts.status + names.join('\n');
-  if (key !== faceKey) { faceKey = key; paintFace(names, px, r); }
-  g.save(); g.rotate(rot); g.drawImage(face, -R, -R); g.restore();
+  if (half) paintHalf(g, names, R, r);
+  else {
+    if (fresh) paintFace(names, px, r);
+    g.save(); g.rotate(rot); g.drawImage(face, -R, -R); g.restore();
+  }
   g.fillStyle = '#ffc629';
   for (let i = 0; i < 24; i++) { g.beginPath(); g.arc(Math.cos(i * TAU / 24) * R * .965, Math.sin(i * TAU / 24) * R * .965, R * .014, 0, TAU); g.fill(); }
   g.fillStyle = '#23123a'; g.beginPath(); g.arc(0, 0, R * .15, 0, TAU); g.fill();
   g.fillStyle = '#ffc629'; g.beginPath(); g.arc(0, 0, R * .1, 0, TAU); g.fill();
   g.restore();
-  const u = $('under'), n = names.length; u.hidden = !thin(n, r);
-  if (!u.hidden && (!spinning || performance.now() - underAt > 90)) { // slow enough to read while it turns
-    underAt = performance.now(); u.textContent = names[Math.floor((((-Math.PI / 2 - rot) % TAU + TAU) % TAU) / TAU * n) % n];
-  }
 }
 
 // A good moment to ask for a rating: a spin has just landed and nobody is busy with something else.
 const quiet = () => !st.spin && !full && !document.hidden && $('chatBox').hidden && !document.querySelector('dialog[open]') && !document.activeElement?.matches('input,textarea,select');
 function animate(s) {
   cancelAnimationFrame(raf);
+  s.roll = { from: underPin(s.names.length), done: 0, rows: Math.round(s.ms / 1000 * 16) };
   spinning = s;
   const begin = performance.now() - s.elapsed, from = rot % TAU;
   // Turn until the winning slice sits under the pin at the top.
@@ -301,7 +330,8 @@ function animate(s) {
   const to = stop + TAU * (Math.ceil((from - stop) / TAU) + Math.max(3, Math.round(s.ms / 930))); // longer spins turn more times
   const step = now => {
     const t = Math.min(1, Math.max(0, (now - begin) / s.ms));
-    rot = calm.matches ? to : from + (to - from) * (1 - (1 - t) ** 4);
+    const done = calm.matches ? 1 : 1 - (1 - t) ** 4;
+    rot = from + (to - from) * done; s.roll.done = done;
     draw();
     if (t < 1 && !calm.matches) raf = requestAnimationFrame(step);
   };

@@ -12,7 +12,7 @@ const SPIN_MS = 6500;      // how long the wheel turns, unless the host sets it
 const GRACE_MS = 3000;     // a page reload within this time keeps your place
 const SILENT_MS = 90000;   // nothing heard for this long (phone asleep, wifi gone) = left
 const CHAT_KEEP = 100, MAX_GAMES = 5000;
-const MAX_SLICES = 500;    // past about 150, the page shows the name under the pin instead of one on every slice
+const MAX_SLICES = 500;    // when names get too small to read, the page shows only the top half, at a readable size
 const KEEP_DAYS = 60;      // unused games are deleted after this
 const NUMBER_MS = 7 * 864e5; // GCash numbers are deleted this long after the spin
 const OVER = 'This game has ended.';
