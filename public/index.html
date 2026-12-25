@@ -183,8 +183,8 @@ ul.short{max-height:none}li.foldBox{padding:0;background:none}li .fold{min-heigh
     <div class="ask" id="askRow" hidden><label class="check"><input type="checkbox" id="ask"> Require a GCash number to spin</label><button type="button" class="q" aria-label="About saved GCash numbers" aria-describedby="note5">?</button><span class="note" id="note5" role="tooltip">Each number is deleted 7 days after the spin.</span></div>
     <form id="endBox"><div class="ask when"><label for="endAt">End time (optional)</label><button type="button" class="q" aria-label="About the end time" aria-describedby="note8">?</button><span class="note" id="note8" role="tooltip">After this time nobody can join or spin. Results are kept, and you can reopen the game with a later time or none.</span></div>
       <input type="datetime-local" id="endAt"><div class="row"><button id="saveEnd">Save end time</button><button type="button" id="noEnd" hidden>Remove</button></div></form>
-    <form id="limitBox"><div class="ask when"><label for="limit">Player limit (optional)</label><button type="button" class="q" aria-label="About the player limit" aria-describedby="note9">?</button><span class="note" id="note9" role="tooltip">Once this many people are here, nobody else can join until someone leaves. Left empty, up to 500 can join.</span></div>
-      <input type="number" id="limit" min="1" max="500" step="1" inputmode="numeric" placeholder="Up to 500"><div class="row"><button id="saveLimit">Save limit</button><button type="button" id="noLimit" hidden>Remove</button></div></form>
+    <form id="limitBox"><div class="ask when"><label for="limit">Player limit (optional)</label><button type="button" class="q" aria-label="About the player limit" aria-describedby="note9">?</button><span class="note" id="note9" role="tooltip">Once this many people are here, nobody else can join until someone leaves. Left empty, there’s no limit.</span></div>
+      <input type="number" id="limit" min="1" step="1" inputmode="numeric" placeholder="No limit"><div class="row"><button id="saveLimit">Save limit</button><button type="button" id="noLimit" hidden>Remove</button></div></form>
     </div></details>
   </div>
   <div id="invite" class="pane" hidden>
@@ -205,7 +205,7 @@ ul.short{max-height:none}li.foldBox{padding:0;background:none}li .fold{min-heigh
 <div><dt>What is Names on Wheel?</dt><dd>It’s a free wheel of names that a whole group shares live. Everyone who joins appears on the wheel, and everyone watches the same spin on their own screen.</dd></div>
 <div><dt>How do I start a game?</dt><dd>Click Create game, then share the link or QR code. You’re the host, so you control the spin. Players only type a name.</dd></div>
 <div><dt>Can I put prizes on the wheel?</dt><dd>Yes. Switch the wheel to prizes, type each prize and choose how many times it appears. Each device gets one spin, and the result stays recorded even if the player leaves.</dd></div>
-<div><dt>How many people can play?</dt><dd>Up to 500 players in one game, and up to 500 slices on the wheel. The host can set a lower limit.</dd></div>
+<div><dt>How many people can play?</dt><dd>There’s no maximum number of players, unless the host sets a limit. A wheel of typed names or prizes holds up to 500.</dd></div>
 <div><dt>Is it free? Do I need an account?</dt><dd>It’s free, and nobody needs an account or a download. It works in the browser on phones and computers.</dd></div>
 <div><dt>What happens when someone leaves?</dt><dd>Their name drops off the players’ wheel automatically, so you only pick from people who are still there.</dd></div>
 </dl>
@@ -652,7 +652,13 @@ function arrive() {
 let lostGame = false;
 const polling = document.querySelector('meta[name=live]').content === 'poll';
 const on = {
-  state: d => { if (lostGame) { lostGame = false; fail(); } st = d; endMark = d.endsAt ? Date.now() + d.endsIn : 0; render(); backup(); arrive(); },
+  state: d => { if (lostGame) { lostGame = false; fail(); }
+    if (d.moves) { // only what changed in the list of people
+      const all = new Map(st.players.map(p => [p.pid, p]));
+      for (const m of d.moves) m.gone ? all.delete(m.pid) : all.set(m.pid, m);
+      d.players = [...all.values()]; delete d.moves;
+    }
+    st = d; endMark = d.endsAt ? Date.now() + d.endsIn : 0; render(); backup(); arrive(); },
   reacts: d => d.forEach(([x, t], i) => t !== tag && setTimeout(fly, i * 25, x)),
   chat: m => { addChat(m); popIn(m); },
   chats: d => { $('log').replaceChildren(); d.forEach(addChat); $('log').scrollTop = $('log').scrollHeight;

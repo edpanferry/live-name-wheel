@@ -11,7 +11,7 @@ const POLL = process.env.LIVE === 'poll';
 const SPIN_MS = 6500;      // how long the wheel turns, unless the host sets it
 const GRACE_MS = 3000;     // a page reload within this time keeps your place
 const SILENT_MS = 90000;   // nothing heard for this long (phone asleep, wifi gone) = left
-const MAX_PLAYERS = 500, CHAT_KEEP = 100, MAX_GAMES = 5000;
+const CHAT_KEEP = 100, MAX_GAMES = 5000;
 const MAX_SLICES = 500;    // past about 150, the page shows the name under the pin instead of one on every slice
 const KEEP_DAYS = 60;      // unused games are deleted after this
 const NUMBER_MS = 7 * 864e5; // GCash numbers are deleted this long after the spin
@@ -52,7 +52,7 @@ const cleanSpin = v => Number.isFinite(v) && v >= 2000 && v <= 30000 ? Math.roun
 // The end time in link previews is written in the host's own time zone, always with its name.
 const cleanZone = z => { try { return typeof z === 'string' && z.length <= 64 && new Intl.DateTimeFormat('en-US', { timeZone: z }).resolvedOptions().timeZone || null; } catch { return null; } };
 const endText = (t, zone) => new Intl.DateTimeFormat('en-US', { timeZone: zone || 'Asia/Manila', weekday: 'short', month: 'short', day: 'numeric', year: t - Date.now() > 300 * 864e5 ? 'numeric' : undefined, hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(t).replace(/\u202f/g, ' ');
-const cleanLimit = v => v === null || v === undefined || v === '' ? null : Number.isInteger(v) && v >= 1 && v <= MAX_PLAYERS ? v : undefined; // the host's own limit of people
+const cleanLimit = v => v === null || v === undefined || v === '' ? null : Number.isInteger(v) && v >= 1 && v <= 1e6 ? v : undefined; // the host's own limit of people; without one there's no maximum
 const BAD_END = 'Pick an end time from now up to a year ahead.';
 const NEED_GCASH = 'Type your GCash number, like 0917 123 4567.';
 const cleanCode = v => { const c = String(v ?? '').toUpperCase(); return /^[A-Z0-9]{5}$/.test(c) ? c : ''; };
@@ -213,15 +213,25 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
   };
 
   // What happened lately, for pages that check in. `n` numbers every change.
-  const boot = crypto.randomUUID(), feed = [];
-  let n = 0, stateN = 0;
-  const note = x => { n++; feed.push(x); if (feed.length > 200) feed.shift(); };
+  const boot = crypto.randomUUID(), feed = []; // [n, event]
+  let n = 0, stateN = 0, feedLost = 0;
+  const note = x => { n++; if (x && feed.push([n, x]) > 200) feedLost = feed.shift()[0]; };
+  // Who came, left or sat out lately, so a big game's whole list isn't sent again for every change.
+  const shown = new Map(), moves = []; // pid -> out; [n, person]
+  let movesLost = 0;
+  function noteMoves() {
+    const now = active(), here = new Set(now.map(p => p.pid)), add = x => { if (moves.push([n, x]) > 3000) movesLost = moves.shift()[0]; };
+    for (const pid of shown.keys()) if (!here.has(pid)) { shown.delete(pid); add({ pid, gone: true }); }
+    for (const p of now) if (shown.get(p.pid) !== p.out) { shown.set(p.pid, p.out); add({ pid: p.pid, name: p.name, out: p.out }); }
+  }
   const tell = (event, data) => { note([event, data]); for (const r of streams.keys()) send(r, event, data); };
-  const broadcast = () => { note(null); stateN = n; const s = state(); for (const [r, m] of streams) send(r, 'state', { ...s, ...personal(m) }); };
+  const broadcast = () => { note(null); stateN = n; noteMoves(); if (!streams.size) return; const s = state(); for (const [r, m] of streams) send(r, 'state', { ...s, ...personal(m) }); };
 
-  function arrive(p) { // a player's page is here; true when that is news
+  function arrive(id, p) { // a player's page is here; true when that is news
     clearTimeout(p.timer); p.seen = Date.now();
-    return !p.live && (p.live = true);
+    if (p.live) return false;
+    players.delete(id); players.set(id, p); // the list is in order of arrival
+    return p.live = true;
   }
   function drop(id) {
     const p = players.get(id);
@@ -236,11 +246,15 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
     const p = b.id ? players.get(b.id) : null;
     if (b.id && !p) return { events: [[kicked.has(b.id) ? 'kicked' : 'gone', {}]] };
     if (isHost) { const news = !hostOpen(); hostSeen = Date.now(); if (news) broadcast(); }
-    if (p && arrive(p)) broadcast();
+    if (p && arrive(b.id, p)) broadcast();
     const since = b.boot === boot && Number.isInteger(b.n) ? b.n : -1;
-    const whole = since < 0 || since > n || since < n - feed.length; // new here, or away too long
-    const events = whole ? [['chats', chat]] : feed.slice(feed.length - (n - since)).filter(Boolean);
-    if (whole || stateN > since) events.unshift(['state', { ...state(), ...personal({ p, host: isHost }) }]);
+    const whole = since < 0 || since > n || since < feedLost; // new here, or away too long
+    const events = whole ? [['chats', chat]] : feed.filter(([k]) => k > since).map(([, x]) => x);
+    if (whole || stateN > since) {
+      const s = { ...state(), ...personal({ p, host: isHost }) }, news = whole || since < movesLost ? null : moves.filter(([k]) => k > since);
+      if (news && news.length < s.players.length / 2) { delete s.players; s.moves = news.map(([, x]) => x); }
+      events.unshift(['state', s]);
+    }
     return { boot, n, events, locked: b.locked || undefined };
   }
   function stream(req, res, id, isHost, ip) {
@@ -249,7 +263,7 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
     const meta = { p, ip, host: isHost }, hostArrived = isHost && !hostOpen();
     streams.set(res, meta);
     let news = false;
-    if (p) { news = arrive(p); const old = p.res; p.res = res; streams.delete(old); old?.end(); }
+    if (p) { news = arrive(id, p); const old = p.res; p.res = res; streams.delete(old); old?.end(); }
     req.on('close', () => {
       streams.delete(res);
       if (meta.host && !hostOpen()) broadcast();
@@ -260,9 +274,10 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
   }
 
   function land(names, index, extra, done) { // turn the wheel, then settle the result
-    spin = { id: crypto.randomUUID(), at: Date.now(), ms: spinMs || SPIN_MS, names, index, jitter: 0.15 + Math.random() * 0.7, ...extra };
+    spin = { id: crypto.randomUUID(), at: Date.now(), ms: Math.max(spinMs || SPIN_MS, POLL && players.size > 200 ? sizeWait(players.size) + 2500 : 0), names, index, jitter: 0.15 + Math.random() * 0.7, ...extra };
     lastWinner = null;
     broadcast();
+    // In a huge game the spin above lasts long enough for every page to hear of it before it lands.
     setTimeout(() => { spin = null; lastWinner = done(); broadcast(); }, spin.ms);
   }
   // Each of these returns why it was refused, or nothing when it worked.
@@ -318,7 +333,7 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
   }
   function join(req, res, b) {
     if (over()) return json(res, 409, { error: OVER });
-    if (players.size >= (limit || MAX_PLAYERS)) return json(res, 409, { error: 'This game is full.' });
+    if (limit && players.size >= limit) return json(res, 409, { error: 'This game is full.' });
     const base = clean(b.name, 18);
     if (!base) return json(res, 400, { error: 'Type a name first.' });
     const used = new Set(['host', ...[...players.values()].map(p => p.name.toLowerCase())]); // nobody can pose as the host
@@ -399,7 +414,7 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
     },
     '/limit': (b, res) => { // nobody already here is removed
       const n = cleanLimit(b.max);
-      if (n === undefined) return reply(res, `Pick 1 to ${MAX_PLAYERS} people.`, 400);
+      if (n === undefined) return reply(res, 'Type how many people can join, from 1 up.', 400);
       limit = n; save(); broadcast(); reply(res);
     },
     '/ends': (b, res) => {
@@ -485,11 +500,12 @@ function newGame(pass, endsAt, zone) {
 
 // Some hosts slow down an address that asks too often, so pages sharing one take turns.
 const sharing = new Map(); // address -> Map(page -> last seen)
-function waitFor(ip, page, size) { // pages of a very big game also ask a little less often
+const sizeWait = size => Math.min(15000, size * 5); // pages of a very big game ask less often: about 200 times a second in all
+function waitFor(ip, page, size) {
   const now = Date.now(), m = sharing.get(ip) || new Map();
   sharing.set(ip, m); m.set(page, now);
   for (const [k, t] of m) if (now - t > 12000) m.delete(k);
-  return Math.min(8000, Math.max(1000, m.size * 150, size * 5));
+  return Math.max(1000, Math.min(8000, m.size * 150), sizeWait(size));
 }
 
 const lanIp = () => {
@@ -600,7 +616,7 @@ async function handle(req, res) {
   // The link alone is not enough when the game has a password.
   const isHost = hasKey && !!game?.unlocked(b.pass); b.locked = hasKey && !!game && !isHost;
   if (route === '/poll') {
-    const wait = waitFor(ip, clean(b.id || b.tag, 40), game?.size() || 0);
+    const wait = waitFor(ip, clean(b.id || b.tag, 40), isHost ? 0 : game?.size() || 0);
     if (!game) return json(res, 200, { events: [['missing', {}]], wait });
     res.setHeader('X-Wait', wait);
   }
