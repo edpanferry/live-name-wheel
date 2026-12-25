@@ -93,6 +93,10 @@ body:not(.home) h1{padding-right:52px}
 #more{border-top:3px solid var(--ink)}#more summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;font-weight:800;cursor:pointer;list-style:none}#more summary::-webkit-details-marker{display:none}#more summary::after{content:'';width:10px;height:10px;margin:0 8px 4px 0;border:solid var(--ink);border-width:0 3px 3px 0;transform:rotate(45deg)}#more[open] summary::after{transform:rotate(225deg);margin-bottom:-4px}#more>div{display:grid;gap:12px;padding-top:6px}
 @media(max-width:760px){#tabs{padding-right:56px}#tabs button{padding:0 4px}}
 #nameBox{display:grid;gap:8px}#nameBox>label{font-weight:800}textarea{font:inherit;line-height:1.6;width:100%;padding:10px 14px;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);resize:vertical;min-height:120px;max-height:60vh;scrollbar-width:thin}
+#askMe p{flex:1 1 180px}#asks{background:var(--card);border:3px solid var(--ink);border-radius:14px;padding:12px 14px}#aList{display:grid;gap:6px;max-height:none;overflow:visible}#aList li{padding:0;gap:8px;background:none}#aList b{flex:1}#aList .act{position:relative;flex:none}
+#aList button{width:44px;min-height:44px;display:grid;place-items:center;border:3px solid var(--ink);border-radius:12px;background:#fff}#aList .yes{background:#0b7a6f;color:#fff}#aList svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.tt{position:absolute;z-index:7;right:0;bottom:calc(100% + 8px);padding:6px 10px;border-radius:9px;background:var(--ink);color:#fff;font-size:14px;line-height:1.3;white-space:nowrap;visibility:hidden;opacity:0;transition:opacity .12s;pointer-events:none}.act button:focus-visible+.tt{visibility:visible;opacity:1}@media(hover:hover){.act:hover .tt{visibility:visible;opacity:1}}
+.badge{display:inline-block;min-width:22px;margin-left:6px;padding:0 6px;border-radius:11px;background:var(--red);color:#fff;font-size:14px;line-height:22px}
 </style></head><body class="{{body}}">
 <main>
 <section>
@@ -126,6 +130,8 @@ body:not(.home) h1{padding-right:52px}
   <form id="join"><input type="text" id="name" maxlength="18" placeholder="Your name" aria-label="Your name" autocomplete="off"><div class="ask" id="gField"><input type="tel" id="gcash" maxlength="20" placeholder="GCash number" aria-label="GCash number" autocomplete="tel" inputmode="tel"><button type="button" class="q" aria-label="About your GCash number" aria-describedby="note1">?</button><span class="note" id="note1" role="tooltip">Only the host sees your number, to send your prize. It’s deleted 7 days after your spin. Never share your MPIN or a one-time code with anyone.</span></div><button class="main">Join the wheel</button></form>
   <div id="joined" class="row" hidden><p><span id="as"></span> <b id="me"></b>. <span id="bye"></span></p><button id="leave">Leave</button></div>
   <div id="turn" hidden><div id="gBox" class="ask" hidden><input type="tel" id="gcash2" maxlength="20" placeholder="GCash number" aria-label="GCash number" autocomplete="tel" inputmode="tel"><button type="button" class="q" aria-label="About your GCash number" aria-describedby="note2">?</button><span class="note" id="note2" role="tooltip">Only the host sees your number, to send your prize. It’s deleted 7 days after your spin. Never share your MPIN or a one-time code with anyone.</span></div><button id="mySpin" class="go">Spin for a prize</button><p id="turnNote"></p></div>
+  <div id="askMe" class="row" hidden><p id="askNote"></p><button id="askBtn" class="main"></button></div>
+  <div id="asks" hidden><h2 id="aCount"></h2><ul id="aList"></ul><p id="aMore" hidden></p></div>
   <button id="spin" hidden>Spin</button>
   <div class="row" id="sitRow" hidden><label class="check"><input type="checkbox" id="sitout"> Winners sit out later spins</label><button id="reset" hidden>Bring winners back</button></div>
   <div id="wheelNames" hidden><h2 id="wCount"></h2><ul id="wList"></ul></div>
@@ -296,6 +302,43 @@ function countNames() {
 const localTime = t => { const d = new Date(t); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); };
 const whenText = t => new Date(t).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...(new Date(t).getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) });
 const typedTime = id => { const t = new Date($(id).value).getTime(); return Number.isNaN(t) ? null : t; };
+// Names I type: players ask to go on the wheel, and the host answers each one.
+let shownAsks = '';
+function showAsks(hand) {
+  const a = hand && me ? st.asked : null, list = hand && st.host?.asks || [], key = JSON.stringify(list);
+  $('askMe').hidden = !a || !!st.over;
+  $('askNote').textContent = a === 'in' ? `You're on the wheel${st.listedAs && st.listedAs !== me.name ? ' as ' + st.listedAs : ''}.` : a === 'waiting' ? 'Waiting for the host to add you to the wheel.' : a === 'no' ? "The host didn't add you this time. You can still watch and chat." : "You're not on the wheel.";
+  $('askBtn').hidden = a === 'in' || a === 'waiting'; $('askBtn').textContent = host ? 'Put me on the wheel' : a === 'no' ? 'Ask again' : 'Ask to join the wheel';
+  $('asks').hidden = !list.length;
+  const tab = $('t-play'); tab.textContent = 'Play';
+  if (list.length) { const n = document.createElement('span'); n.className = 'badge'; n.textContent = list.length; n.ariaLabel = `${list.length} waiting to join`; n.role = 'img'; tab.append(n); }
+  if (key === shownAsks) return;
+  shownAsks = key;
+  const had = $('aList').contains(document.activeElement);
+  $('aCount').textContent = list.length === 1 ? '1 person wants to join' : `${list.length} people want to join`;
+  $('aMore').hidden = list.length <= 6; $('aMore').textContent = `and ${list.length - 6} more`;
+  $('aList').replaceChildren(...list.slice(0, 6).map(p => {
+    const li = document.createElement('li'), name = document.createElement('b'); name.textContent = p.name; li.append(name);
+    for (const [ok, tip, path] of [[true, 'Add to the wheel', 'M4 13l5 5L20 6'], [false, 'Ignore', 'M5 5l14 14M19 5L5 19']]) {
+      const box = document.createElement('span'), b = document.createElement('button'), t = document.createElement('span');
+      box.className = 'act'; b.className = ok ? 'yes' : ''; b.ariaLabel = `${tip}: ${p.name}`; b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
+      t.className = 'tt'; t.textContent = tip; t.ariaHidden = 'true';
+      b.onclick = () => answer(p, ok); box.append(b, t); li.append(box);
+    }
+    return li;
+  }));
+  if (had) ($('aList').querySelector('button') || tab).focus();
+}
+async function answer(p, ok) {
+  for (const b of $('aList').querySelectorAll('button')) b.disabled = true;
+  try {
+    await post('/answer', { host, pid: p.pid, ok });
+    if (ok && namesDirty) { $('names').value = $('names').value.replace(/\n*$/, '\n') + p.name; countNames(); } // keep them in a list still being typed
+    fail();
+  } catch (e) { if (e.locked) return relock(); fail(e); }
+  for (const b of $('aList').querySelectorAll('button')) b.disabled = false;
+  hurry();
+}
 function render() {
   showTabs();
   const prize = st.mode === 'prizes', live = st.players, hand = !prize && !!st.byHand, on = entries().filter(p => !p.out), b = $('banner'), w = st.lastWinner;
@@ -329,7 +372,8 @@ function render() {
   $('join').hidden = !!me || !!st.over; $('joined').hidden = !me; $('me').textContent = me?.name || '';
   $('as').textContent = hand ? "You're here as" : prize ? "You're playing as" : "You're on the wheel as";
   $('bye').textContent = prize || hand ? '' : 'Close this page and your name drops off.';
-  document.querySelector('#join button.main').textContent = prize ? 'Join to spin' : hand ? 'Join to chat' : 'Join the wheel';
+  document.querySelector('#join button.main').textContent = prize ? 'Join to spin' : hand ? (host ? 'Join to chat' : 'Ask to join') : 'Join the wheel';
+  showAsks(hand);
   $('gField').hidden = !prize || !st.askGcash; $('askRow').hidden = !prize; $('ask').checked = !!st.askGcash; $('gBox').hidden = !st.needGcash;
   // Prize mode: my turn, and everyone's results.
   const done = st.records.filter(x => x.rid !== st.spin?.rid), mine = st.mine, busy = mine && mine.rid === st.spin?.rid;
@@ -548,11 +592,12 @@ function poll() {
 addEventListener('visibilitychange', () => document.hidden || hurry());
 addEventListener('pagehide', () => polling && me && navigator.sendBeacon('/bye', JSON.stringify({ game: code, id: me.id })));
 async function join(name, gcash) {
-  try { const d = await post('/join', { name, gcash, dev: store('wheelDevice') }); store('wheelDevice', d.dev); save({ id: d.id, pid: d.pid, name: d.name, gcash }); fail(); } catch (e) { fail(e); }
+  try { const d = await post('/join', { name, gcash, dev: store('wheelDevice'), ask: !host && !!st.byHand && st.mode !== 'prizes' }); store('wheelDevice', d.dev); save({ id: d.id, pid: d.pid, name: d.name, gcash }); fail(); } catch (e) { fail(e); }
   connect();
 }
 $('join').onsubmit = e => { e.preventDefault(); join($('name').value, st.mode === 'prizes' && st.askGcash ? $('gcash').value : undefined); };
 $('leave').onclick = async () => { const id = me.id; save(null); es.close(); await post('/leave', { id }).catch(() => {}); connect(); };
+$('askBtn').onclick = () => act('/ask', { id: me.id });
 $('spin').onclick = () => act('/spin');
 $('sitout').onchange = e => act('/sitout', { on: e.target.checked });
 $('ask').onchange = e => act('/ask-gcash', { on: e.target.checked });

@@ -131,7 +131,7 @@ function makeGame(code, pass = null, endsAt = null) { // pass: the host password
   const streams = new Map(); // open connections -> { host, p, ip }
   const records = new Map(); // device -> { rid, name, prize, at, dev, net, gcash }: one prize spin each, kept after leaving
   const kicked = new Set();
-  let byHand = false, names = []; // players mode: the host's typed names [{ name, out }] instead of whoever has joined
+  let byHand = false, names = []; // players mode: the host's typed names [{ name, out, dev? }] instead of whoever has joined
   let mode = 'players', prizes = [...EXAMPLES], oneEach = false, sitOut = false, askGcash = true, epoch = null; // epoch null = nothing set yet
   let spin = null, lastWinner = null, chat = [], hostSeen = 0, usedAt = Date.now(), toldOver = false;
   const over = () => endsAt !== null && Date.now() >= endsAt; // nothing is deleted: the host can still look, and reopen it
@@ -172,14 +172,33 @@ function makeGame(code, pass = null, endsAt = null) { // pass: the host password
   const state = () => ({
     players: active().map(p => ({ pid: p.pid, name: p.name, out: p.out })),
     spin: spin && { id: spin.id, names: spin.names, index: spin.index, jitter: spin.jitter, by: spin.by, rid: spin.rid, ms: SPIN_MS, elapsed: Date.now() - spin.at },
-    lastWinner, sitOut, askGcash, endsAt, over: over(), mode, byHand, names: byHand && mode === 'players' ? names : [], prizes: prizesLeft(), hostHere: !!db || hostOpen(), spins: records.size,
+    lastWinner, sitOut, askGcash, endsAt, over: over(), mode, byHand, names: byHand && mode === 'players' ? names.map(x => ({ name: x.name, out: x.out })) : [], prizes: prizesLeft(), hostHere: !!db || hostOpen(), spins: records.size,
     records: [...records.values()].slice(-30).map(x => ({ rid: x.rid, name: x.name, prize: x.prize }))
   });
+  // A typed-names wheel: players ask to go on it, and the host accepts or ignores. `dev` ties an accepted name to its player and never leaves the server.
+  const asking = () => byHand && mode === 'players';
+  const onList = p => names.some(x => x.dev === p.dev);
+  function addToWheel(p) {
+    if (names.length >= MAX_SLICES) return `The wheel holds up to ${MAX_SLICES} names.`;
+    p.ask = null;
+    if (!onList(p)) names.push({ name: p.name, out: false, dev: p.dev });
+    save(); broadcast();
+  }
+  function askIn(p, isHost) {
+    if (over()) return OVER;
+    if (!asking()) return 'You can only ask when the host chooses the names.';
+    if (!p?.live) return 'Join first, then ask.';
+    if (onList(p)) return "You're already on the wheel.";
+    if (isHost) return addToWheel(p);
+    if (p.ask === 'waiting') return;
+    if (!allow('ask:' + code + p.dev, 3, 1 / 60)) return 'You just asked. Try again in a minute.';
+    p.ask = 'waiting'; broadcast();
+  }
   const personal = m => {
     const x = m.p && records.get(m.p.dev);
     // GCash numbers leave the server only inside `host`.
-    return { needGcash: askGcash && !!m.p && !x && !m.p.gcash, mine: x ? { rid: x.rid, name: x.name, prize: x.prize } : null,
-      host: m.host ? { saved: !!db, guarded: !!pass, epoch, mode, prizes, oneEach, askGcash, endsAt, byHand, names: names.map(x => x.name), records: [...records.values()].map(q => q.gcash && numberOld(q) ? { ...q, gcash: '' } : q) } : undefined };
+    return { asked: m.p && asking() ? onList(m.p) ? 'in' : m.p.ask || 'can' : null, listedAs: m.p && asking() ? names.find(x => x.dev === m.p.dev)?.name : undefined, needGcash: askGcash && !!m.p && !x && !m.p.gcash, mine: x ? { rid: x.rid, name: x.name, prize: x.prize } : null,
+      host: m.host ? { saved: !!db, guarded: !!pass, epoch, mode, prizes, oneEach, askGcash, endsAt, byHand, names: names.map(x => x.name), asks: asking() ? active().filter(p => p.ask === 'waiting').map(p => ({ pid: p.pid, name: p.name })) : [], records: [...records.values()].map(q => q.gcash && numberOld(q) ? { ...q, gcash: '' } : q) } : undefined };
   };
 
   // What happened lately, for pages that check in. `n` numbers every change.
@@ -244,7 +263,7 @@ function makeGame(code, pass = null, endsAt = null) { // pass: the host password
     const index = crypto.randomInt(on.length), winner = on[index];
     land(on.map(p => p.name), index, {}, () => {
       if (sitOut) { winner.out = true; if (typed) save(); }
-      return typed ? { name: winner.name } : { name: winner.name, pid: winner.pid, left: !active().includes(winner) };
+      return typed ? { name: winner.name, pid: winner.dev && active().find(p => p.dev === winner.dev)?.pid } : { name: winner.name, pid: winner.pid, left: !active().includes(winner) };
     });
   }
   function spinPrize(p, number) {
@@ -300,7 +319,7 @@ function makeGame(code, pass = null, endsAt = null) { // pass: the host password
     if (ask && !gcash && !records.has(dev)) return json(res, 400, { error: NEED_GCASH });
     const id = crypto.randomUUID(), pid = crypto.randomBytes(4).toString('hex');
     // Goes on the wheel once the page's live updates start.
-    players.set(id, { pid, name, dev, gcash, net: networkOf(req), live: false, out: false, seen: Date.now(), timer: setTimeout(() => drop(id), 10000) });
+    players.set(id, { pid, name, dev, gcash, ask: b.ask === true && asking() && !names.some(x => x.dev === dev) && allow('ask:' + code + dev, 3, 1 / 60) ? 'waiting' : null, net: networkOf(req), live: false, out: false, seen: Date.now(), timer: setTimeout(() => drop(id), 10000) });
     res.setHeader('Set-Cookie', setCookie(req, 'dev', token));
     json(res, 200, { id, pid, name, dev: token });
   }
@@ -314,6 +333,7 @@ function makeGame(code, pass = null, endsAt = null) { // pass: the host password
     '/ping': (b, res) => { const p = players.get(b.id); if (p) p.seen = Date.now(); reply(res); },
     '/prize-spin': (b, res) => reply(res, spinPrize(players.get(b.id), b.gcash)),
     '/chat': (b, res, isHost) => reply(res, say(players.get(b.id), isHost, b.text)),
+    '/ask': (b, res, isHost) => reply(res, askIn(players.get(b.id), isHost)),
     '/react': (b, res, isHost) => { const why = react(players.get(b.id), isHost, b.emoji, b.tag); reply(res, why, why === 'slow' ? 429 : 409); }
   };
   const allBack = () => { for (const p of [...players.values(), ...names]) p.out = false; };
@@ -333,12 +353,18 @@ function makeGame(code, pass = null, endsAt = null) { // pass: the host password
       if (b.prizes.length > MAX_SLICES) return `The wheel holds up to ${MAX_SLICES} slices.`;
       prizes = list; oneEach = !!b.oneEach;
     }),
-    '/source': (b, res) => settle(res, () => { byHand = !!b.byHand; }),
+    '/source': (b, res) => settle(res, () => { byHand = !!b.byHand; for (const p of players.values()) p.ask = null; }),
+    '/answer': (b, res) => {
+      const p = asking() && active().find(p => p.pid === b.pid && p.ask === 'waiting');
+      if (!p) return reply(res, 'That request is no longer there.');
+      if (b.ok === true) return reply(res, addToWheel(p));
+      p.ask = 'no'; broadcast(); reply(res);
+    },
     '/names': (b, res) => settle(res, () => {
-      const list = cleanNames(b.names), was = names.filter(x => x.out);
+      const list = cleanNames(b.names), was = [...names].sort((a, b) => b.out - a.out);
       if (list.length > MAX_SLICES) return `The wheel holds up to ${MAX_SLICES} names.`;
-      // Winners sitting out stay out when the list is edited.
-      names = list.map(name => { const i = was.findIndex(x => x.name === name); return { name, out: i >= 0 && !!was.splice(i, 1) }; });
+      // Winners sitting out stay out when the list is edited, and accepted players stay tied to their name.
+      names = list.map(name => { const i = was.findIndex(x => x.name === name); return i < 0 ? { name, out: false } : was.splice(i, 1)[0]; });
     }),
     '/respin': (b, res) => settle(res, () => { for (const [d, x] of records) if (x.rid === b.rid) removeRecord(d); }),
     '/clear': (b, res) => settle(res, () => { for (const d of [...records.keys()]) removeRecord(d); }),
@@ -365,7 +391,7 @@ function makeGame(code, pass = null, endsAt = null) { // pass: the host password
     '/chat-delete': (b, res) => { chat = chat.filter(m => m.id !== b.mid); run('DELETE FROM chat WHERE id = ? AND game = ?', String(b.mid), code); tell('chats', chat); reply(res); },
     '/chat-clear': (b, res) => { chat = []; run('DELETE FROM chat WHERE game = ?', code); tell('chats', chat); reply(res); },
     '/kick': (b, res) => {
-      for (const [id, p] of players) if (p.pid === b.pid) { if (p.res) send(p.res, 'kicked', {}); kicked.add(id); setTimeout(() => kicked.delete(id), 120000); drop(id); }
+      for (const [id, p] of players) if (p.pid === b.pid) { if (names.some(x => x.dev === p.dev)) { names = names.filter(x => x.dev !== p.dev); save(); } if (p.res) send(p.res, 'kicked', {}); kicked.add(id); setTimeout(() => kicked.delete(id), 120000); drop(id); }
       reply(res);
     }
   };
