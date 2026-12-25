@@ -122,6 +122,7 @@ ul.short{max-height:none}li.foldBox{padding:0;background:none}li .fold{min-heigh
 #choose{container-type:inline-size}#rows{container-type:inline-size;padding-right:4px}
 @container(max-width:345px){.pick{grid-template-columns:76px 1fr}.pick>span{padding:14px 12px 14px 14px}.pick .ico{padding:0}.pick svg{width:48px;height:48px}.pick b{font-size:23px}}
 @container(max-width:420px){.prow{gap:4px}.prow input:not(.n){padding:0 10px}.prow button{width:36px}.prow input.n{width:42px}.prow .x{width:30px}}
+.prow.many input.n{width:72px}@container(max-width:420px){.prow.many input.n{width:58px;font-size:15px}}
 @media(max-width:760px),(max-width:1024px) and (orientation:portrait){main{max-width:640px}}
 @media(max-width:345px){#tabs{padding-right:50px}#tabs button{font-size:15px;padding:0 2px}}
 @media(min-width:1025px),(min-width:761px) and (orientation:landscape){h1{font-size:clamp(30px,calc(5.6vw - 15px),48px)}}
@@ -204,7 +205,7 @@ ul.short{max-height:none}li.foldBox{padding:0;background:none}li .fold{min-heigh
 <div><dt>What is Names on Wheel?</dt><dd>It’s a free wheel of names that a whole group shares live. Everyone who joins appears on the wheel, and everyone watches the same spin on their own screen.</dd></div>
 <div><dt>How do I start a game?</dt><dd>Click Create game, then share the link or QR code. You’re the host, so you control the spin. Players only type a name.</dd></div>
 <div><dt>Can I put prizes on the wheel?</dt><dd>Yes. Switch the wheel to prizes, type each prize and choose how many times it appears. Each device gets one spin, and the result stays recorded even if the player leaves.</dd></div>
-<div><dt>How many people can play?</dt><dd>There’s no maximum number of players, unless the host sets a limit. A wheel of typed names or prizes holds up to 500.</dd></div>
+<div><dt>How many people can play?</dt><dd>There’s no maximum number of players, unless the host sets a limit. You can also type thousands of names or prizes.</dd></div>
 <div><dt>Is it free? Do I need an account?</dt><dd>It’s free, and nobody needs an account or a download. It works in the browser on phones and computers.</dd></div>
 <div><dt>What happens when someone leaves?</dt><dd>Their name drops off the players’ wheel automatically, so you only pick from people who are still there.</dd></div>
 </dl>
@@ -408,12 +409,13 @@ setInterval(() => {
 }, 1000);
 let sliding = false;
 const showLen = () => { const t = `${+$('spinLen').value} seconds`; $('spinOut').textContent = t; $('spinLen').setAttribute('aria-valuetext', t); };
-const MAX_SLICES = 500;
+const MAX_LIST = 190000; // characters in one list, thousands of names
+const listSize = a => a.reduce((t, x) => t + (x.n || 1) * (JSON.stringify(x.name).length + 1), 0), TOO_LONG = 'Too long to save. Make the list shorter.';
 let limitDirty = false, endDirty = false, namesDirty = false, shownNames = '';
 const typedNames = () => $('names').value.split('\n').map(x => x.trim()).filter(Boolean);
 function countNames() {
-  const n = typedNames().length;
-  $('nCount').textContent = `${n} of ${MAX_SLICES} names`; $('saveNames').disabled = !namesDirty || !!st.spin || n > MAX_SLICES;
+  const all = typedNames(), long = listSize(all.map(name => ({ name }))) > MAX_LIST;
+  $('nCount').textContent = long ? TOO_LONG : `${all.length.toLocaleString()} ${all.length === 1 ? 'name' : 'names'}`; $('saveNames').disabled = !namesDirty || !!st.spin || long;
 }
 const localTime = t => { const d = new Date(t); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); };
 const whenText = t => new Date(t).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...(new Date(t).getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) });
@@ -557,7 +559,7 @@ function render() {
     if (text !== shownNames) $('names').value = shownNames = text;
   }
   countNames();
-  $('savePrizes').disabled = !dirty || !!st.spin; $('t-host').textContent = dirty || namesDirty || endDirty || limitDirty ? 'Setup •' : 'Setup';
+  $('savePrizes').disabled = !dirty || !!st.spin || listSize(rowData()) > MAX_LIST; $('t-host').textContent = dirty || namesDirty || endDirty || limitDirty ? 'Setup •' : 'Setup';
   $('spin').disabled = !!st.over || !!st.spin || on.length < 2;
   showFull();
   $('sitout').checked = !!st.sitOut; $('reset').hidden = !entries().some(p => p.out);
@@ -578,25 +580,25 @@ async function backup() {
 }
 // Prize editor: one row per prize with its number of copies.
 let shown;
-const copies = o => Math.min(MAX_SLICES, Math.max(1, Math.floor(+o.value) || 1));
+const copies = o => Math.min(99999, Math.max(1, Math.floor(+o.value) || 1));
 const total = () => [...$('rows').children].reduce((a, d) => a + copies(d.querySelector('.n')), 0);
 const rowData = () => [...$('rows').children].map(d => ({ name: d.querySelector('input').value.trim(), n: copies(d.querySelector('.n')) })).filter(x => x.name);
 function countSlices() {
-  const all = total();
-  $('slices').textContent = `${all} of ${MAX_SLICES} slices`;
+  const all = total(), long = listSize(rowData()) > MAX_LIST;
+  $('slices').textContent = long ? TOO_LONG : `${all.toLocaleString()} ${all === 1 ? 'slice' : 'slices'}`;
+  if (long) $('savePrizes').disabled = true;
   for (const d of $('rows').children) {
     const n = copies(d.querySelector('.n'));
     const [less, more] = d.querySelectorAll('button');
-    less.disabled = n < 2; more.disabled = all >= MAX_SLICES;
+    d.classList.toggle('many', n > 999); less.disabled = n < 2; more.disabled = n >= 99999;
     d.title = d.querySelector('input').value.trim() && all ? `${Math.round(n / all * 1000) / 10}% chance` : '';
   }
-  $('addPrize').disabled = all >= MAX_SLICES;
 }
 const edited = () => { dirty = true; $('t-host').textContent = 'Setup •'; $('savePrizes').disabled = !!st.spin; countSlices(); };
 function prizeRow(name, n) {
   const d = document.createElement('div'), i = document.createElement('input'), o = document.createElement('input');
   d.className = 'prow'; i.type = 'text'; i.maxLength = 24; i.value = name; i.placeholder = 'Prize'; i.ariaLabel = 'Prize name';
-  o.type = 'number'; o.className = 'n'; o.min = 1; o.inputMode = 'numeric'; o.ariaLabel = 'How many copies'; o.value = n; o.onfocus = () => o.select(); o.onchange = () => { o.value = copies(o); o.value = Math.max(1, o.value - Math.max(0, total() - MAX_SLICES)); edited(); };
+  o.type = 'number'; o.className = 'n'; o.min = 1; o.inputMode = 'numeric'; o.ariaLabel = 'How many copies'; o.value = n; o.onfocus = () => o.select(); o.onchange = () => { o.value = copies(o); edited(); };
   const btn = (t, label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.ariaLabel = label; b.onclick = () => { fn(); edited(); }; return b; };
   const x = btn('×', 'Remove this prize', () => d.remove()); x.className = 'x';
   d.append(i, btn('−', 'One copy fewer', () => o.value = Math.max(1, copies(o) - 1)), o, btn('+', 'One copy more', () => o.value = copies(o) + 1), x);
@@ -687,6 +689,11 @@ const on = {
       const all = new Map(st.players.map(p => [p.pid, p]));
       for (const m of d.moves) m.gone ? all.delete(m.pid) : all.set(m.pid, m);
       d.players = [...all.values()]; delete d.moves;
+    }
+    if (d.same) { // the long lists haven't changed, so they weren't sent again
+      d.names = st.names; d.prizes = st.prizes;
+      if (d.spin) d.spin.names = st.spin.names;
+      if (d.host) { d.host.names = st.host.names; d.host.prizes = st.host.prizes; }
     }
     st = d; endMark = d.endsAt ? Date.now() + d.endsIn : 0; render(); backup(); arrive(); },
   reacts: d => d.forEach(([x, t], i) => t !== tag && setTimeout(fly, i * 25, x)),

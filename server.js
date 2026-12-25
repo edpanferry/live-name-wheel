@@ -12,7 +12,7 @@ const SPIN_MS = 6500;      // how long the wheel turns, unless the host sets it
 const GRACE_MS = 3000;     // a page reload within this time keeps your place
 const SILENT_MS = 90000;   // nothing heard for this long (phone asleep, wifi gone) = left
 const CHAT_KEEP = 100, MAX_GAMES = 5000;
-const MAX_SLICES = 500;    // when names get too small to read, the page shows only the top half, at a readable size
+const MAX_LIST = 200000;   // characters in one saved list of names or prizes: thousands of them, but no flood
 const KEEP_DAYS = 60;      // unused games are deleted after this
 const NUMBER_MS = 7 * 864e5; // GCash numbers are deleted this long after the spin
 const OVER = 'This game has ended.';
@@ -42,7 +42,7 @@ const PASS_MS = 864e5;
 const clean = (v, n) => [...String(v ?? '').replace(/[\p{C}\s]+/gu, ' ').trim()].slice(0, n).join('').trim();
 // Names the host types. The same name twice means two slices.
 const cleanNames = a => (Array.isArray(a) ? a : []).map(x => clean(x, 24)).filter(Boolean);
-const cleanPrizes = a => (Array.isArray(a) ? a : []).map(x => clean(x, 24)).filter(Boolean).slice(0, MAX_SLICES);
+const cleanPrizes = a => (Array.isArray(a) ? a : []).map(x => clean(x, 24)).filter(Boolean);
 // A Philippine mobile number as 09XXXXXXXXX, however it was typed; '' when it isn't one.
 const cleanGcash = v => { const m = /^(?:\+?63|0)?(9\d{9})$/.exec(typeof v === 'string' ? v.slice(0, 40).replace(/[\s().-]/g, '') : ''); return m ? '0' + m[1] : ''; };
 // When a game ends, in milliseconds. null = never. undefined = not a usable time.
@@ -180,17 +180,18 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
   }
 
   // What everyone sees, and what one page may see on top of it.
+  let nowN = -1, nowList; // worked out once per change, however many pages ask
+  const prizesNow = () => { if (nowN !== n) { nowN = n; nowList = prizesLeft(); } return nowList; };
   const state = () => ({
     players: active().map(p => ({ pid: p.pid, name: p.name, out: p.out })),
     spin: spin && { id: spin.id, names: spin.names, index: spin.index, jitter: spin.jitter, by: spin.by, rid: spin.rid, ms: spin.ms, elapsed: Date.now() - spin.at },
-    lastWinner, sitOut, askGcash, endsAt, endsIn: endsAt && Math.max(0, endsAt - Date.now()), over: over(), mode, byHand, spinMs: spinMs || SPIN_MS, limit, names: byHand && mode === 'players' ? names.map(x => ({ name: x.name, out: x.out })) : [], prizes: prizesLeft(), hostHere: !!db || hostOpen(), spins: records.size,
+    lastWinner, sitOut, askGcash, endsAt, endsIn: endsAt && Math.max(0, endsAt - Date.now()), over: over(), mode, byHand, spinMs: spinMs || SPIN_MS, limit, names: byHand && mode === 'players' ? names.map(x => ({ name: x.name, out: x.out })) : [], prizes: prizesNow(), hostHere: !!db || hostOpen(), spins: records.size,
     records: [...records.values()].slice(-30).map(x => ({ rid: x.rid, name: x.name, prize: x.prize }))
   });
   // A typed-names wheel: players ask to go on it, and the host accepts or ignores. `dev` ties an accepted name to its player and never leaves the server.
   const asking = () => byHand && mode === 'players';
   const onList = p => names.some(x => x.dev === p.dev);
   function addToWheel(p) {
-    if (names.length >= MAX_SLICES) return `The wheel holds up to ${MAX_SLICES} names.`;
     p.ask = null;
     if (!onList(p)) names.push({ name: p.name, out: false, dev: p.dev });
     save(); broadcast();
@@ -225,7 +226,7 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
     for (const p of now) if (shown.get(p.pid) !== p.out) { shown.set(p.pid, p.out); add({ pid: p.pid, name: p.name, out: p.out }); }
   }
   const tell = (event, data) => { note([event, data]); for (const r of streams.keys()) send(r, event, data); };
-  const broadcast = () => { note(null); stateN = n; noteMoves(); if (!streams.size) return; const s = state(); for (const [r, m] of streams) send(r, 'state', { ...s, ...personal(m) }); };
+  const broadcast = () => { note(null); stateN = n; noteMoves(); noteLists(); if (!streams.size) return; const s = state(); for (const [r, m] of streams) send(r, 'state', { ...s, ...personal(m) }); };
 
   function arrive(id, p) { // a player's page is here; true when that is news
     clearTimeout(p.timer); p.seen = Date.now();
@@ -242,6 +243,12 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
   }
   const dropSoon = id => { const p = players.get(id); if (p) { clearTimeout(p.timer); p.timer = setTimeout(() => drop(id), GRACE_MS); } };
 
+  // Long lists of names and prizes are sent again only after they changed.
+  let listsN = 0, listsWere = '';
+  function noteLists() {
+    const now = names.length + prizes.length + (spin?.names.length || 0) > 200 ? JSON.stringify([mode, byHand, names.map(x => [x.name, x.out]), prizes, prizesNow(), spin?.id]) : '';
+    if (now !== listsWere || !now) { listsWere = now; listsN = n; }
+  }
   function checkIn(b, isHost) {
     const p = b.id ? players.get(b.id) : null;
     if (b.id && !p) return { events: [[kicked.has(b.id) ? 'kicked' : 'gone', {}]] };
@@ -253,6 +260,11 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
     if (whole || stateN > since) {
       const s = { ...state(), ...personal({ p, host: isHost }) }, news = whole || since < movesLost ? null : moves.filter(([k]) => k > since);
       if (news && news.length < s.players.length / 2) { delete s.players; s.moves = news.map(([, x]) => x); }
+      if (!whole && listsN <= since) {
+        s.same = true; delete s.names; delete s.prizes;
+        if (s.spin) delete s.spin.names;
+        if (s.host) { delete s.host.names; delete s.host.prizes; }
+      }
       events.unshift(['state', s]);
     }
     return { boot, n, events, locked: b.locked || undefined };
@@ -376,7 +388,6 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
     '/prizes': (b, res) => settle(res, () => {
       const list = cleanPrizes(b.prizes);
       if (!list.length) return 'Add at least one prize.';
-      if (b.prizes.length > MAX_SLICES) return `The wheel holds up to ${MAX_SLICES} slices.`;
       prizes = list; oneEach = !!b.oneEach;
     }),
     '/source': (b, res) => settle(res, () => { byHand = !!b.byHand; for (const p of players.values()) p.ask = null; }),
@@ -387,10 +398,10 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
       p.ask = 'no'; broadcast(); reply(res);
     },
     '/names': (b, res) => settle(res, () => {
-      const list = cleanNames(b.names), was = [...names].sort((a, b) => b.out - a.out);
-      if (list.length > MAX_SLICES) return `The wheel holds up to ${MAX_SLICES} names.`;
+      const list = cleanNames(b.names), was = new Map();
+      for (const x of [...names].sort((a, b) => a.out - b.out)) was.has(x.name) ? was.get(x.name).push(x) : was.set(x.name, [x]);
       // Winners sitting out stay out when the list is edited, and accepted players stay tied to their name.
-      names = list.map(name => { const i = was.findIndex(x => x.name === name); return i < 0 ? { name, out: false } : was.splice(i, 1)[0]; });
+      names = list.map(name => was.get(name)?.pop() || { name, out: false });
     }),
     '/respin': (b, res) => settle(res, () => { for (const [d, x] of records) if (x.rid === b.rid) removeRecord(d); }),
     '/clear': (b, res) => settle(res, () => { for (const d of [...records.keys()]) removeRecord(d); }),
@@ -400,7 +411,7 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
         epoch = clean(b.epoch, 40); mode = b.mode === 'prizes' ? 'prizes' : 'players'; oneEach = !!b.oneEach; askGcash = b.askGcash !== false; // copies from before this was a choice had it on
         if (Number.isFinite(b.endsAt)) endsAt = b.endsAt;
         if (list.length) prizes = list;
-        limit = cleanLimit(b.limit) || null; spinMs = cleanSpin(b.spinMs); byHand = !!b.byHand; names = cleanNames(b.names).slice(0, MAX_SLICES).map(name => ({ name, out: false }));
+        limit = cleanLimit(b.limit) || null; spinMs = cleanSpin(b.spinMs); byHand = !!b.byHand; names = cleanNames(b.names).map(name => ({ name, out: false }));
       }
       for (const x of Array.isArray(b.records) ? b.records : [])
         if (x?.dev && !records.has(String(x.dev))) addRecord({ rid: String(x.rid), name: clean(x.name, 24), prize: clean(x.prize, 24), at: Math.min(+x.at || 0, Date.now()), dev: String(x.dev), net: String(x.net), gcash: numberOld({ at: +x.at || 0 }) ? '' : cleanGcash(x.gcash) });
@@ -543,7 +554,7 @@ const seoTags = site => `<link rel="canonical" href="${site}/">\n<script type="a
 const CRAWL = {
   '/robots.txt': ['text/plain', site => `User-agent: *\nAllow: /\n\nSitemap: ${site}/sitemap.xml\n`],
   '/sitemap.xml': ['application/xml', site => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${site}/</loc></url>\n</urlset>\n`],
-  '/llms.txt': ['text/plain', site => `# Names on Wheel\n\n> ${ABOUT}\n\n- Create a game at ${site}/ and share its link or QR code. Players only type a name.\n- Players mode: names appear when people join and drop off when they leave, or the host types the names.\n- Prizes mode: one recorded spin per device, and each prize can appear several times.\n- Live chat, emoji reactions and an optional host password.\n- No maximum number of players, unless the host sets a limit. A wheel of typed names or prizes holds up to ${MAX_SLICES}.\n- Free, with no account or download.\n\nMade by Ferry Edpan, a full-stack web developer in the Philippines: https://edpanferry.com/\nMore apps: https://appsbyedpanferry.duckdns.org/\n`]
+  '/llms.txt': ['text/plain', site => `# Names on Wheel\n\n> ${ABOUT}\n\n- Create a game at ${site}/ and share its link or QR code. Players only type a name.\n- Players mode: names appear when people join and drop off when they leave, or the host types the names.\n- Prizes mode: one recorded spin per device, and each prize can appear several times.\n- Live chat, emoji reactions and an optional host password.\n- No maximum number of players, unless the host sets a limit. A wheel of typed names or prizes can hold thousands.\n- Free, with no account or download.\n\nMade by Ferry Edpan, a full-stack web developer in the Philippines: https://edpanferry.com/\nMore apps: https://appsbyedpanferry.duckdns.org/\n`]
 };
 
 async function handle(req, res) {
@@ -599,7 +610,7 @@ async function handle(req, res) {
   // Generous, because a whole room can share one Wi-Fi address.
   if (!(route === '/poll' ? allow('poll:' + ip, 600, 250) : allow('post:' + ip, 600, 60))) return json(res, 429, { error: 'Too many requests. Try again in a moment.' });
 
-  const b = await readBody(req, route === '/restore' ? 4e6 : route === '/prizes' || route === '/names' ? 20000 : 8000);
+  const b = await readBody(req, route === '/restore' ? 4e6 : route === '/prizes' || route === '/names' ? MAX_LIST : 8000);
   if (route === '/rate') return json(res, ...rate(b, req, res));
   if (route === '/create') {
     if (!allow('create:' + ip, 10, 1 / 60)) return json(res, 429, { error: 'Too many new games. Try again in a minute.' });
