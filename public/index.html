@@ -34,7 +34,7 @@ canvas{display:block;width:100%;aspect-ratio:1}
 #banner.win{color:#fff;background:var(--red);border-radius:14px;padding:10px 18px;animation:pop .35s}
 @keyframes pop{from{transform:scale(.7)}60%{transform:scale(1.06)}}
 aside{display:grid;gap:20px}form{display:flex;gap:8px;flex-wrap:wrap}
-input[type=text],input[type=tel],input[type=password],input[type=datetime-local],#limit,#each{flex:1 1 160px;font:inherit;min-height:48px;padding:0 14px;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink)}
+input[type=text],input[type=tel],input[type=password],input[type=datetime-local],#limit,#each,#times{flex:1 1 160px;font:inherit;min-height:48px;padding:0 14px;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink)}
 button{font:800 16px Nunito,system-ui,sans-serif;min-height:48px;padding:0 18px;border:3px solid var(--ink);border-radius:12px;background:var(--card);color:var(--ink);cursor:pointer}
 button.main{background:var(--ink);color:#fff}#spin{width:100%;min-height:68px;font-size:30px;background:var(--red);color:#fff}
 button:disabled{opacity:.45;cursor:not-allowed}:focus-visible{outline:4px solid #1c4ed8;outline-offset:2px}
@@ -117,7 +117,7 @@ ul.short{max-height:none}li.foldBox{padding:0;background:none}li .fold{min-heigh
 #endAsk{border:3px solid var(--ink);border-radius:20px;padding:20px;background:var(--card);color:var(--ink);width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto}#endAsk::backdrop{background:#23123acc}#endForm{display:grid;gap:16px}#endForm h2,#endForm p{margin:0}#endForm label{display:grid;gap:6px;font-weight:800}#endForm input{flex:none;width:100%}#endErr{color:#9c0d18;font-weight:800}#endForm .row button{flex:1 1 150px}
 #endedBox{display:grid;gap:12px;outline:0}#endedBox p{margin:0}#endedBox a{color:inherit;font-weight:800}#endedBox[hidden],#endPwBox[hidden]{display:none!important}
 body.ended aside>:not(h1):not(#endedBox),body.ended #react,body.ended #chat,body.ended #qrBtn,body.ended #bigRow{display:none!important}
-#eachBox{flex-wrap:nowrap}#eachBox[hidden]{display:none}#eachBox label{font-weight:800}#eachBox div{display:flex;gap:6px}#eachBox button{width:44px;padding:0;font-size:22px}#each{width:68px;flex:none;padding:0 4px;text-align:center;font-weight:800;appearance:textfield;-moz-appearance:textfield}#each::-webkit-inner-spin-button{display:none}
+.step{flex-wrap:nowrap}.step[hidden]{display:none}.step label{font-weight:800}.step div{display:flex;gap:6px;flex:none}.step button{width:44px;flex:none;padding:0;font-size:22px}.step #each,.step #times{width:68px;flex:none;padding:0 4px;text-align:center;font-weight:800;appearance:textfield;-moz-appearance:textfield}.step input::-webkit-inner-spin-button{display:none}
 #pickBar{display:grid;gap:12px;padding:14px;border:3px solid var(--ink);border-radius:14px;background:var(--card)}#pickBar[hidden]{display:none}#pickBar .row{justify-content:flex-start}#turnNote{margin-top:10px}.chips{display:flex;flex-wrap:wrap;gap:8px;max-height:150px;overflow:auto;scrollbar-width:thin}.chips button{min-height:40px;padding:0 14px;border-radius:999px;font-size:15px;background:#fff;max-width:100%;overflow-wrap:anywhere}.fold summary{min-height:44px;display:flex;align-items:center;gap:12px;font-weight:800;cursor:pointer;list-style:none}.fold summary::-webkit-details-marker{display:none}.fold summary::after{content:'';width:9px;height:9px;margin-bottom:4px;border:solid var(--ink);border-width:0 3px 3px 0;transform:rotate(45deg)}.fold[open] summary::after{transform:rotate(225deg);margin-bottom:-4px}.fold p{margin:0 0 12px}#confetti{position:fixed;inset:0;width:100%;height:100%;z-index:50;pointer-events:none}.chips button[aria-pressed=true]{background:var(--ink);color:#fff}#pickGo{background:var(--ink);color:#fff}
 #results li.can{cursor:pointer;justify-content:flex-start}#results li.can>div{flex:1}#results li input{width:24px;height:24px;margin:0;flex:none;accent-color:var(--ink);cursor:pointer}
 #limitBox{display:grid;gap:10px}#limitBox .row{justify-content:flex-start}#limit{width:100%;flex:none}
@@ -182,7 +182,8 @@ body.ended aside>:not(h1):not(#endedBox),body.ended #react,body.ended #chat,body
     <fieldset id="source" hidden><legend>Whose names?</legend><label><input type="radio" name="source" id="sLive" value="live">People who join</label><label><input type="radio" name="source" id="sHand" value="hand">Names I type</label></fieldset>
     <form id="nameBox" hidden><label for="names">Names, one on each line</label><textarea id="names" rows="8" spellcheck="false" autocomplete="off" placeholder="Ana&#10;Ben&#10;Carlo"></textarea>
       <div class="row"><button id="saveNames">Save names</button><span id="nCount"></span></div></form>
-    <div id="eachBox" class="row" hidden><label for="each">Spins per player</label><div><button type="button" id="eachLess" aria-label="One spin fewer">−</button><input type="number" id="each" min="1" max="999" step="1" inputmode="numeric"><button type="button" id="eachMore" aria-label="One spin more">+</button></div></div>
+    <div id="timesBox" class="row step" hidden><label for="times">Times each name appears</label><div><button type="button" id="timesLess" aria-label="One time fewer">−</button><input type="number" id="times" min="1" max="20" step="1" inputmode="numeric"><button type="button" id="timesMore" aria-label="One time more">+</button></div></div>
+    <div id="eachBox" class="row step" hidden><label for="each">Spins per player</label><div><button type="button" id="eachLess" aria-label="One spin fewer">−</button><input type="number" id="each" min="1" max="999" step="1" inputmode="numeric"><button type="button" id="eachMore" aria-label="One spin more">+</button></div></div>
     <div class="ask" id="oneBox" hidden><label class="check"><input type="checkbox" id="keepOne"> Players keep only one prize</label><button type="button" class="q" aria-label="About keeping only one prize" aria-describedby="note10">?</button><span class="note" id="note10" role="tooltip">After each spin, they keep the prize or give it up and spin again. The last spin is final.</span></div>
     <form id="prizeBox" hidden><h3>Prizes, and how many times each is on the wheel</h3><div id="rows"></div>
       <div class="row"><button type="button" id="addPrize">Add a prize</button><span id="slices"></span></div>
@@ -315,7 +316,7 @@ function draw() {
   const c = $('wheel'), px = Math.round(c.clientWidth * (devicePixelRatio || 1));
   if (!px) return;
   if (c.width !== px) c.width = c.height = px;
-  const names = spinning ? spinning.names : st.mode === 'prizes' ? landed || st.prizes : entries().filter(p => !p.out).map(p => p.name);
+  const names = spinning ? spinning.names : st.mode === 'prizes' ? landed || st.prizes : Array(st.times || 1).fill(entries().filter(p => !p.out).map(p => p.name)).flat();
   const g = c.getContext('2d'), R = px / 2, r = R * .93;
   const key = px + document.fonts.status + names.join('\n'), fresh = key !== faceKey;
   if (fresh) { faceKey = key; half = tooSmall(names.length, r); }
@@ -453,7 +454,7 @@ let sliding = false;
 const showLen = () => { const t = `${+$('spinLen').value} seconds`; $('spinOut').textContent = t; $('spinLen').setAttribute('aria-valuetext', t); };
 const MAX_LIST = 190000; // characters in one list, thousands of names
 const listSize = a => a.reduce((t, x) => t + (x.n || 1) * (JSON.stringify(x.name).length + 1), 0), TOO_LONG = 'Too long to save. Make the list shorter.';
-let eachTimer = 0, limitDirty = false, endDirty = false, namesDirty = false, shownNames = '';
+let eachTimer = 0, timesTimer = 0, limitDirty = false, endDirty = false, namesDirty = false, shownNames = '';
 const typedNames = () => $('names').value.split('\n').map(x => x.trim()).filter(Boolean);
 function countNames() {
   const all = typedNames(), long = listSize(all.map(name => ({ name }))) > MAX_LIST;
@@ -574,6 +575,8 @@ function render() {
   showLen();
   if (!endDirty) $('endAt').value = st.endsAt ? localTime(st.endsAt) : '';
   $('oneBox').hidden = !prize || !(st.spinsEach > 1); $('keepOne').checked = !!st.keepOne;
+  $('timesBox').hidden = prize; if (!timesTimer && document.activeElement !== $('times')) $('times').value = st.host?.times || 1;
+  $('timesLess').disabled = +$('times').value < 2; $('timesMore').disabled = +$('times').value > 19;
   $('eachBox').hidden = !prize; if (!eachTimer && document.activeElement !== $('each')) $('each').value = st.spinsEach || 1;
   $('eachLess').disabled = +$('each').value < 2;
   if (!limitDirty) $('limit').value = st.limit || '';
@@ -890,6 +893,15 @@ const setEach = (v, wait = 400) => {
   clearTimeout(eachTimer);
   eachTimer = setTimeout(async () => { const n = +$('each').value; await act('/spins-each', { n }); if (n === +$('each').value) eachTimer = 0; }, wait);
 };
+const setTimes = (v, wait = 400) => {
+  $('times').value = Math.min(20, Math.max(1, Math.floor(+v) || 1)); $('timesLess').disabled = +$('times').value < 2; $('timesMore').disabled = +$('times').value > 19;
+  clearTimeout(timesTimer);
+  timesTimer = setTimeout(async () => { const n = +$('times').value; await act('/times', { n }); if (n === +$('times').value) timesTimer = 0; }, wait);
+};
+$('timesLess').onclick = () => setTimes(+$('times').value - 1);
+$('timesMore').onclick = () => setTimes(+$('times').value + 1);
+$('times').onfocus = () => $('times').select();
+$('times').onchange = () => setTimes($('times').value, 0);
 $('keepOne').onchange = e => act('/keep-one', { on: e.target.checked });
 $('myKeep').onclick = () => { $('mySpin').disabled = $('myKeep').disabled = true; act('/keep', { id: me.id, rid: st.mine.rid }).then(() => render()); };
 $('eachLess').onclick = () => setEach(+$('each').value - 1);
