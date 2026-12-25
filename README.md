@@ -11,7 +11,8 @@ A free live wheel of names. Everyone joins from their own phone, their name land
 - **Players on the wheel:** names appear when people join and drop off when they leave, or the host types them by hand and accepts or ignores players who ask to join.
 - **Prizes on the wheel:** one recorded spin per device, with a counter for how many times each prize appears.
 - **Separate games:** each has its own code, players' link, QR code and private host link, with an optional host password.
-- **Optional end time:** after it, nobody can join or spin. Results are kept, and the host can reopen the game.
+- **Spin length:** the host picks 2 to 30 seconds.
+- **Optional end time, with a live countdown:** after it, nobody can join or spin. Results are kept, and the host can reopen the game.
 - **Live chat and emoji reactions**, both rate limited.
 - **Optional GCash numbers** for sending prizes. Only the host sees them.
 

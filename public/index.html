@@ -24,7 +24,7 @@
 :root{color-scheme:light;--sun:#ffc629;--ink:#23123a;--red:#e8303a;--card:#fff6da}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;min-height:100vh;background:var(--sun);color:var(--ink);font:600 16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
-main{max-width:1180px;margin:auto;padding:24px 20px 40px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px 48px;align-items:start}main>section{position:sticky;top:16px}
+main{max-width:1360px;margin:auto;padding:24px 20px 40px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px clamp(36px,5vw,72px);align-items:start}main>section{position:sticky;top:16px}
 h1,h2,#banner,#spin{font-family:"Lilita One",Impact,sans-serif;font-weight:400;line-height:1.05;margin:0}
 h1{font-size:clamp(32px,5vw,48px)}h2{font-size:22px}
 #stage{position:relative;width:min(100%,78vh);margin:auto;padding-top:30px}
@@ -46,7 +46,7 @@ p{margin:0}#host{display:grid;gap:14px}#share{display:flex;gap:16px;align-items:
 #qr{flex:none;width:112px}#qr:empty{display:none}#qr svg{display:block;width:100%;height:auto}#link{overflow-wrap:anywhere;font-weight:800}
 label.check{display:flex;gap:10px;align-items:center;min-height:44px}label.check input{width:22px;height:22px;accent-color:var(--ink)}
 #err{color:#9c0d18;font-weight:800}.row{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-@media(max-width:760px){main{grid-template-columns:minmax(0,1fr);padding-top:16px}main>section{position:static}#stage{width:min(100%,56vh)}}
+@media(max-width:760px),(max-width:1024px) and (orientation:portrait){main{grid-template-columns:minmax(0,1fr);padding-top:16px}main>section{position:static}#stage{width:min(100%,56vh)}}
 @media(prefers-reduced-motion:reduce){#banner.win{animation:none}}
 fieldset{border:0;padding:0;margin:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}legend{font-weight:800;padding:0 0 6px}
 fieldset label{display:grid;place-items:center;text-align:center;min-height:48px;padding:4px 8px;border:3px solid var(--ink);border-radius:12px;background:var(--card);font-weight:800;cursor:pointer}
@@ -71,7 +71,7 @@ fieldset input{position:absolute;opacity:0}fieldset label:has(:checked){backgrou
 #goBack{justify-self:start}#enter input{flex:none;width:100%}#enter #code{text-transform:uppercase;font-weight:800;letter-spacing:.12em}#enter #code::placeholder{text-transform:none;letter-spacing:0;font-weight:600}
 body.home aside>:not(#home):not(h1):not(#err),body.home #react,body.home #banner,body:not(.home) #home{display:none}
 #games a{color:inherit;font-weight:800}#place b{letter-spacing:.08em}#place a{color:inherit}
-@media(max-width:760px){body.home main>section{order:2}}
+@media(max-width:760px),(max-width:1024px) and (orientation:portrait){body.home main>section{order:2}}
 .fine{font-size:14px;margin:0;flex:1 1 100%}.ask{position:relative;display:flex;flex:1 1 100%;gap:8px;align-items:center}#gBox{margin-bottom:12px}.ask input{padding-right:54px}.q{position:absolute;right:7px;top:calc(50% - 17px);width:34px;height:34px;min-height:0;padding:0;border-width:2px;border-radius:50%}.q::before{content:'';position:absolute;inset:-7px}.note{position:absolute;z-index:6;right:0;bottom:calc(100% + 10px);width:min(300px,100%);padding:10px 14px;border-radius:12px;background:var(--ink);color:#fff;font-size:15px;line-height:1.4;visibility:hidden}.note::after{content:'';position:absolute;right:15px;top:100%;border:7px solid transparent;border-top-color:var(--ink)}.ask.open .note,.q:focus-visible+.note{visibility:visible}@media(hover:hover){.q:hover+.note{visibility:visible}}#make{display:grid;gap:12px}#make input[type=password],#make input[type=text]{width:100%;flex:none}#make p,#unlock p{margin:0}[data-db=no] .pw{display:none!important}#unlock{display:grid;gap:12px}.gc{position:relative;display:block;width:fit-content}#rList .gc button{padding:0}.tip{position:absolute;z-index:5;left:calc(100% + 10px);top:50%;transform:translateY(-50%);padding:3px 10px;border-radius:10px;background:var(--ink);color:#fff;font-weight:800;white-space:nowrap;user-select:all;visibility:hidden}.tip::after{content:'';position:absolute;right:100%;top:calc(50% - 6px);border:6px solid transparent;border-right-color:var(--ink)}.gc.open .tip{visibility:visible}@media(hover:hover){.gc:hover .tip{visibility:visible}}
 #chat{position:fixed;z-index:20;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));width:min(360px,calc(100vw - 32px));display:flex;flex-direction:column;align-items:flex-end;gap:10px;pointer-events:none}#chat>*{pointer-events:auto}
 #chatBox{width:100%;padding:14px;background:var(--sun);border:3px solid var(--ink);border-radius:18px}#chatBox .row{flex-wrap:nowrap}#log{height:min(320px,42dvh)}#chatHide{width:48px;padding:0;font-size:22px}#say{flex-wrap:nowrap}
@@ -84,19 +84,31 @@ main{padding-bottom:100px}body.home #chat{display:none}
 body:not(.home) h1{padding-right:52px}
 #qrBig{border:3px solid var(--ink);border-radius:20px;padding:20px;background:var(--card);color:var(--ink);text-align:center;width:min(520px,calc(100vw - 32px),calc(100dvh - 170px));min-width:260px;max-width:calc(100vw - 32px);overflow:auto}#qrBig::backdrop{background:#23123acc}
 #qrBig svg{display:block;width:100%;height:auto;background:#fff;border-radius:10px}#qrBig p{margin:12px 0 0;overflow-wrap:anywhere;font-weight:800}#qrBig .row{margin-bottom:12px;flex-wrap:nowrap}#qrBig .row button{width:48px;padding:0;font-size:22px;flex:none}#qrBig h2{margin:0}
-@media(min-width:761px){main>section{top:24px;min-height:calc(100dvh - 48px);display:flex;flex-direction:column;justify-content:center}#stage{margin:0 auto;width:min(100%,max(240px,calc(100dvh - 230px)))}body.home main{align-items:center;padding-bottom:24px}}
-#about{display:none}body.home #about{display:block;background:var(--card);border-top:4px solid var(--ink)}#about>div{max-width:1180px;margin:auto;padding:48px 20px 40px}#about h2{font-size:clamp(28px,4vw,38px);margin-bottom:28px;text-align:left}#about dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px 48px;margin:0}#about dt{font-weight:800;font-size:19px;line-height:1.3}#about dd{margin:6px 0 0;max-width:60ch}#about p{margin:36px 0 0}#about a{color:inherit;font-weight:800}
+@media(min-width:1025px),(min-width:761px) and (orientation:landscape){main>section{top:24px;min-height:calc(100dvh - 48px);display:flex;flex-direction:column;justify-content:center}#stage{margin:0 auto;width:min(100%,max(240px,calc(100dvh - 230px)))}body.home main{align-items:center;padding-bottom:24px}}
+#about{display:none}body.home #about{display:block;background:var(--card);border-top:4px solid var(--ink)}#about>div{max-width:1360px;margin:auto;padding:48px 20px 40px}#about h2{font-size:clamp(28px,4vw,38px);margin-bottom:28px;text-align:left}#about dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px 48px;margin:0}#about dt{font-weight:800;font-size:19px;line-height:1.3}#about dd{margin:6px 0 0;max-width:60ch}#about p{margin:36px 0 0}#about a{color:inherit;font-weight:800}
 #keep{flex:none;max-width:100%}#copyHost{width:194px;padding-right:50px;text-align:left}#keep .note{left:0;right:auto;width:270px}#keep .note::after{right:auto;left:163px}#askRow{padding-right:50px}#askRow input{padding:0;flex:none}
-.when{min-height:40px;padding-right:50px}.when label{font-weight:800}input[type=datetime-local]{display:block;width:100%;min-width:0;flex:none;-webkit-appearance:none;appearance:none}#endBox{display:grid;gap:8px;margin:12px 0}#endBox .row{justify-content:flex-start}#ends{font-weight:800;margin:0 0 12px}body.home #ends{display:none}
+.when{min-height:40px;padding-right:50px}.when label{font-weight:800}input[type=datetime-local]{display:block;width:100%;min-width:0;flex:none;-webkit-appearance:none;appearance:none}#endBox{display:grid;gap:8px;margin:12px 0}#endBox .row{justify-content:flex-start}#ends{font-variant-numeric:tabular-nums;font-weight:800;margin:0 0 12px}body.home #ends{display:none}
 .pane{display:grid;gap:14px;align-content:start}#tabs{display:flex;border-bottom:3px solid var(--ink)}#tabs button{flex:1 1 auto;padding:0 6px;border:0;border-radius:10px 10px 0 0;background:none}#tabs button[aria-selected=true]{background:var(--ink);color:#fff}#tabs button:focus-visible{outline-offset:-4px}
 #rows{max-height:316px;overflow:auto;scrollbar-width:thin;scrollbar-color:#23123a40 transparent}#rows:hover,#rows:focus-within{scrollbar-color:#23123a80 transparent}#results ul{margin:0}#endBox{margin:0}#invite .row{justify-content:flex-start}
 #more{border-top:3px solid var(--ink)}#more summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;font-weight:800;cursor:pointer;list-style:none}#more summary::-webkit-details-marker{display:none}#more summary::after{content:'';width:10px;height:10px;margin:0 8px 4px 0;border:solid var(--ink);border-width:0 3px 3px 0;transform:rotate(45deg)}#more[open] summary::after{transform:rotate(225deg);margin-bottom:-4px}#more>div{display:grid;gap:12px;padding-top:6px}
-@media(max-width:760px){#tabs{padding-right:56px}#tabs button{padding:0 4px}}
+@media(max-width:760px),(max-width:1024px) and (orientation:portrait){#tabs{padding-right:56px}#tabs button{padding:0 4px}}
 #nameBox{display:grid;gap:8px}#nameBox>label{font-weight:800}textarea{font:inherit;line-height:1.6;width:100%;padding:10px 14px;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);resize:vertical;min-height:120px;max-height:60vh;scrollbar-width:thin}
 #askMe p{flex:1 1 180px}#asks{background:var(--card);border:3px solid var(--ink);border-radius:14px;padding:12px 14px}#aList{display:grid;gap:6px;max-height:none;overflow:visible}#aList li{padding:0;gap:8px;background:none}#aList b{flex:1}#aList .act{position:relative;flex:none}
 #aList button{width:44px;min-height:44px;display:grid;place-items:center;border:3px solid var(--ink);border-radius:12px;background:#fff}#aList .yes{background:#0b7a6f;color:#fff}#aList svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
 .tt{position:absolute;z-index:7;right:0;bottom:calc(100% + 8px);padding:6px 10px;border-radius:9px;background:var(--ink);color:#fff;font-size:14px;line-height:1.3;white-space:nowrap;visibility:hidden;opacity:0;transition:opacity .12s;pointer-events:none}.act button:focus-visible+.tt{visibility:visible;opacity:1}@media(hover:hover){.act:hover .tt{visibility:visible;opacity:1}}
 .badge{display:inline-block;min-width:22px;margin-left:6px;padding:0 6px;border-radius:11px;background:var(--red);color:#fff;font-size:14px;line-height:22px}
+#spinBox label,#spinBox output{font-weight:800}#spinBox output{font-variant-numeric:tabular-nums}#spinLen{display:block;width:100%;height:44px;margin:0;accent-color:var(--red);cursor:pointer}
+/* spacing */
+.pane{gap:20px}#host fieldset{gap:8px}#make,#enter{gap:12px}#make h2+p{margin-bottom:4px}#make .when{margin-top:6px}#make .go,#enter .main{margin-top:8px}#home{gap:24px}
+#prizeBox{gap:12px}#prizeBox h3{line-height:1.35}#savePrizes{margin-top:4px}#nameBox{gap:10px}#more>div{gap:16px;padding:8px 0 4px}#endBox{gap:10px}#more .when{min-height:36px}
+#share{padding:16px}#copyJoin{min-width:194px}#asks{padding:16px;display:grid;gap:12px}#aList{margin:0;gap:10px}#place{min-height:32px}#ends{margin:0}
+#react{flex-wrap:nowrap}#react button{flex:0 1 48px;width:auto;height:auto;min-height:0;aspect-ratio:1}
+#choose{container-type:inline-size}#rows{container-type:inline-size;padding-right:4px}
+@container(max-width:345px){.pick{grid-template-columns:76px 1fr}.pick>span{padding:14px 12px 14px 14px}.pick .ico{padding:0}.pick svg{width:48px;height:48px}.pick b{font-size:23px}}
+@container(max-width:420px){.prow{gap:4px}.prow input:not(.n){padding:0 10px}.prow button{width:36px}.prow input.n{width:42px}.prow .x{width:30px}}
+@media(max-width:760px),(max-width:1024px) and (orientation:portrait){main{max-width:640px}}
+@media(max-width:345px){#tabs{padding-right:50px}#tabs button{font-size:15px;padding:0 2px}}
+@media(min-width:1025px),(min-width:761px) and (orientation:landscape){h1{font-size:clamp(30px,calc(5.6vw - 15px),48px)}}
 </style></head><body class="{{body}}">
 <main>
 <section>
@@ -147,6 +159,7 @@ body:not(.home) h1{padding-right:52px}
       <label class="check"><input type="checkbox" id="oneEach"> Each win takes one copy off the wheel</label>
       <button id="savePrizes">Save prizes</button></form>
     <details id="more"><summary>More options</summary><div>
+    <div id="spinBox"><div class="row"><label for="spinLen">Spin length</label><output id="spinOut" for="spinLen"></output></div><input type="range" id="spinLen" min="2" max="30" step="0.5"></div>
     <div class="ask" id="askRow" hidden><label class="check"><input type="checkbox" id="ask"> Require a GCash number to spin</label><button type="button" class="q" aria-label="About saved GCash numbers" aria-describedby="note5">?</button><span class="note" id="note5" role="tooltip">Each number is deleted 7 days after the spin.</span></div>
     <form id="endBox"><div class="ask when"><label for="endAt">End time (optional)</label><button type="button" class="q" aria-label="About the end time" aria-describedby="note8">?</button><span class="note" id="note8" role="tooltip">After this time nobody can join or spin. Results are kept, and you can reopen the game with a later time or none.</span></div>
       <input type="datetime-local" id="endAt"><div class="row"><button id="saveEnd">Save end time</button><button type="button" id="noEnd" hidden>Remove</button></div></form>
@@ -161,7 +174,7 @@ body:not(.home) h1{padding-right:52px}
     <form id="say"><input type="text" id="msg" maxlength="300" placeholder="Message" aria-label="Message" autocomplete="off"><button class="main" id="sendMsg">Send</button></form></div>
     <div id="pops" role="status"></div>
     <button id="chatTab" class="main" aria-expanded="false" aria-controls="chatBox">Chat<span id="unread" hidden></span></button></div>
-  <div id="results" class="pane" hidden><h2 id="rCount"></h2><ul id="rList"></ul><div class="row" id="rTools" hidden><button id="csv">Download results</button><button id="clear">Start a new round</button></div></div>
+  <div id="results" class="pane" hidden><h2 id="rCount"></h2><p id="rNone">Each prize shows up here after its spin.</p><ul id="rList"></ul><div class="row" id="rTools" hidden><button id="csv">Download results</button><button id="clear">Start a new round</button></div></div>
 </aside>
 </main>
 <section id="about" aria-labelledby="aboutTitle"><div><h2 id="aboutTitle">A wheel of names everyone can join</h2>
@@ -253,7 +266,7 @@ function animate(s) {
   const begin = performance.now() - s.elapsed, from = rot % TAU;
   // Turn until the winning slice sits under the pin at the top.
   const stop = -Math.PI / 2 - (s.index + s.jitter) * TAU / s.names.length;
-  const to = stop + TAU * (Math.ceil((from - stop) / TAU) + 7);
+  const to = stop + TAU * (Math.ceil((from - stop) / TAU) + Math.max(3, Math.round(s.ms / 930))); // longer spins turn more times
   const step = now => {
     const t = Math.min(1, Math.max(0, (now - begin) / s.ms));
     rot = calm.matches ? to : from + (to - from) * (1 - (1 - t) ** 4);
@@ -293,6 +306,25 @@ $('tabs').onkeydown = e => {
   e.preventDefault(); openTab(list.at(n % list.length)); $('t-' + tab).focus();
 };
 // End times are typed and shown in this device's own time zone.
+// Counts down by the server's clock (`endsIn`), so a device with the wrong time still shows it right.
+let endMark = 0;
+function leftText(ms) {
+  const s = Math.ceil(ms / 1000), d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60, two = n => String(n).padStart(2, '0');
+  return d ? `${d}d ${two(h)}h ${two(m)}m ${two(s % 60)}s` : h ? `${h}h ${two(m)}m ${two(s % 60)}s` : m ? `${m}m ${two(s % 60)}s` : `${s}s`;
+}
+function showEnd() {
+  const box = $('ends'), left = endMark - Date.now();
+  box.hidden = !st.endsAt;
+  if (!st.endsAt) return;
+  box.title = st.over ? '' : 'Ends ' + whenText(st.endsAt);
+  box.textContent = st.over ? 'This game ended ' + whenText(st.endsAt) : 'Ends in ' + leftText(Math.max(0, left));
+}
+setInterval(() => {
+  if (!st.endsAt || st.over) return;
+  if (endMark <= Date.now()) { st.over = true; render(); hurry(); } else showEnd();
+}, 1000);
+let sliding = false;
+const showLen = () => { const t = `${+$('spinLen').value} seconds`; $('spinOut').textContent = t; $('spinLen').setAttribute('aria-valuetext', t); };
 let endDirty = false, namesDirty = false, shownNames = '';
 const typedNames = () => $('names').value.split('\n').map(x => x.trim()).filter(Boolean);
 function countNames() {
@@ -366,7 +398,9 @@ function render() {
   const shut = st.over && !host;
   $('msg').disabled = $('sendMsg').disabled = shut || !me && !host; $('msg').placeholder = shut ? 'This game has ended' : me || host ? 'Message' : 'Join to chat'; $('chatClear').hidden = !host;
   for (const b of $('react').children) b.disabled = shut || !me && !host;
-  $('ends').hidden = !st.endsAt; $('ends').textContent = st.endsAt ? (st.over ? 'This game ended ' : 'Ends ') + whenText(st.endsAt) : '';
+  showEnd();
+  if (!sliding) $('spinLen').value = (st.spinMs || 6500) / 1000;
+  showLen();
   if (!endDirty) $('endAt').value = st.endsAt ? localTime(st.endsAt) : '';
   $('noEnd').hidden = !st.endsAt; $('saveEnd').disabled = !endDirty || !$('endAt').value;
   $('join').hidden = !!me || !!st.over; $('joined').hidden = !me; $('me').textContent = me?.name || '';
@@ -380,7 +414,7 @@ function render() {
   $('turn').hidden = !prize || !me; $('mySpin').hidden = !!mine;
   $('mySpin').disabled = !!st.over || !!st.spin || !st.hostHere || !st.prizes.length;
   $('turnNote').textContent = busy ? 'Good luck!' : mine ? `This device has had its spin. ${mine.name} got: ${mine.prize}` : st.over ? 'This game has ended.' : !st.prizes.length ? 'All the prizes are gone.' : !st.hostHere ? 'You can spin once the host has their page open.' : st.spin ? 'You can go after this spin.' : 'You get one spin.';
-  $('rCount').textContent = `Results: ${st.spins - (st.spin?.rid ? 1 : 0)}`;
+  $('rNone').hidden = st.spins > (st.spin?.rid ? 1 : 0); $('rCount').textContent = `Results: ${st.spins - (st.spin?.rid ? 1 : 0)}`;
   const all = st.host?.records || [], full = st.host ? all.filter(x => x.rid !== st.spin?.rid) : done;
   $('rList').replaceChildren(...full.slice().reverse().map(x => {
     const li = document.createElement('li'), t = document.createElement('div'), n = document.createElement('b');
@@ -542,7 +576,7 @@ function arrive() {
 let lostGame = false;
 const polling = document.querySelector('meta[name=live]').content === 'poll';
 const on = {
-  state: d => { if (lostGame) { lostGame = false; fail(); } st = d; render(); backup(); arrive(); },
+  state: d => { if (lostGame) { lostGame = false; fail(); } st = d; endMark = d.endsAt ? Date.now() + d.endsIn : 0; render(); backup(); arrive(); },
   reacts: d => d.forEach(([x, t], i) => t !== tag && setTimeout(fly, i * 25, x)),
   chat: m => { addChat(m); popIn(m); },
   chats: d => { $('log').replaceChildren(); d.forEach(addChat); $('log').scrollTop = $('log').scrollHeight;
@@ -601,6 +635,8 @@ $('askBtn').onclick = () => act('/ask', { id: me.id });
 $('spin').onclick = () => act('/spin');
 $('sitout').onchange = e => act('/sitout', { on: e.target.checked });
 $('ask').onchange = e => act('/ask-gcash', { on: e.target.checked });
+$('spinLen').oninput = () => { sliding = true; showLen(); };
+$('spinLen').onchange = async () => { const ms = $('spinLen').value * 1000; await act('/spin-time', { ms }); st.spinMs = ms; sliding = false; };
 $('endAt').oninput = () => { endDirty = true; $('saveEnd').disabled = !$('endAt').value; };
 const setEnd = at => post('/ends', { host, at }).then(() => { endDirty = false; fail(); hurry(); }, e => e.locked ? relock() : fail(e));
 $('endBox').onsubmit = e => { e.preventDefault(); const at = typedTime('endAt'); if (at) setEnd(at); };

@@ -8,7 +8,7 @@ const http = require('http'), fs = require('fs'), os = require('os'), path = req
 
 const PORT = +process.env.PORT || 3000;
 const POLL = process.env.LIVE === 'poll';
-const SPIN_MS = 6500;      // how long the wheel turns
+const SPIN_MS = 6500;      // how long the wheel turns, unless the host sets it
 const GRACE_MS = 3000;     // a page reload within this time keeps your place
 const SILENT_MS = 90000;   // nothing heard for this long (phone asleep, wifi gone) = left
 const MAX_PLAYERS = 100, CHAT_KEEP = 100, MAX_GAMES = 5000;
@@ -47,6 +47,8 @@ const cleanPrizes = a => (Array.isArray(a) ? a : []).map(x => clean(x, 24)).filt
 const cleanGcash = v => { const m = /^(?:\+?63|0)?(9\d{9})$/.exec(typeof v === 'string' ? v.slice(0, 40).replace(/[\s().-]/g, '') : ''); return m ? '0' + m[1] : ''; };
 // When a game ends, in milliseconds. null = never. undefined = not a usable time.
 const cleanEnd = v => v === undefined || v === null || v === '' ? null : Number.isFinite(v) && v > Date.now() && v < Date.now() + 366 * 864e5 ? Math.floor(v) : undefined;
+// The host's own spin length in milliseconds, 2 to 30 seconds. null = the usual one.
+const cleanSpin = v => Number.isFinite(v) && v >= 2000 && v <= 30000 ? Math.round(v) : null;
 const BAD_END = 'Pick an end time from now up to a year ahead.';
 const NEED_GCASH = 'Type your GCash number, like 0917 123 4567.';
 const cleanCode = v => { const c = String(v ?? '').toUpperCase(); return /^[A-Z0-9]{5}$/.test(c) ? c : ''; };
@@ -119,6 +121,7 @@ if (process.env.DB_FILE) {
   if (!db.prepare('PRAGMA table_info(games)').all().some(c => c.name === 'ends_at')) db.exec('ALTER TABLE games ADD COLUMN ends_at INTEGER'); // empty = never ends
   if (!db.prepare('PRAGMA table_info(games)').all().some(c => c.name === 'names')) db.exec('ALTER TABLE games ADD COLUMN names TEXT'); // what the host typed
   if (!db.prepare('PRAGMA table_info(games)').all().some(c => c.name === 'by_hand')) db.exec('ALTER TABLE games ADD COLUMN by_hand INTEGER NOT NULL DEFAULT 0');
+  if (!db.prepare('PRAGMA table_info(games)').all().some(c => c.name === 'spin_ms')) db.exec('ALTER TABLE games ADD COLUMN spin_ms INTEGER'); // empty = the usual length
   loadNumberKey();
   for (const x of db.prepare("SELECT game, dev, rid, gcash FROM spins WHERE gcash IS NOT NULL AND gcash NOT LIKE 'v1:%'").all()) // saved before numbers were encrypted
     db.prepare('UPDATE spins SET gcash = ? WHERE game = ? AND dev = ?').run(lock(x.game, x), x.game, x.dev);
@@ -131,6 +134,7 @@ function makeGame(code, pass = null, endsAt = null) { // pass: the host password
   const streams = new Map(); // open connections -> { host, p, ip }
   const records = new Map(); // device -> { rid, name, prize, at, dev, net, gcash }: one prize spin each, kept after leaving
   const kicked = new Set();
+  let spinMs = null;
   let byHand = false, names = []; // players mode: the host's typed names [{ name, out, dev? }] instead of whoever has joined
   let mode = 'players', prizes = [...EXAMPLES], oneEach = false, sitOut = false, askGcash = true, epoch = null; // epoch null = nothing set yet
   let spin = null, lastWinner = null, chat = [], hostSeen = 0, usedAt = Date.now(), toldOver = false;
@@ -138,7 +142,7 @@ function makeGame(code, pass = null, endsAt = null) { // pass: the host password
 
   const saved = db?.prepare('SELECT * FROM games WHERE code = ?').get(code);
   if (saved) {
-    ({ mode, epoch } = saved); oneEach = !!saved.one_each; sitOut = !!saved.sit_out; askGcash = !!saved.ask_gcash; pass = saved.pass || null; endsAt = saved.ends_at ?? null; prizes = JSON.parse(saved.prizes); byHand = !!saved.by_hand; names = JSON.parse(saved.names || '[]');
+    ({ mode, epoch } = saved); oneEach = !!saved.one_each; sitOut = !!saved.sit_out; askGcash = !!saved.ask_gcash; pass = saved.pass || null; endsAt = saved.ends_at ?? null; prizes = JSON.parse(saved.prizes); byHand = !!saved.by_hand; spinMs = cleanSpin(saved.spin_ms); names = JSON.parse(saved.names || '[]');
     for (const q of db.prepare('SELECT rid, name, prize, at, dev, net, gcash FROM spins WHERE game = ? ORDER BY at').all(code)) records.set(q.dev, { ...q, gcash: numberOld(q) ? '' : unlock(code, q) });
     chat = db.prepare('SELECT id, pid, name, host, text, at FROM chat WHERE game = ? ORDER BY at DESC, rowid DESC LIMIT ?').all(code, CHAT_KEEP).reverse().map(q => ({ ...q, host: !!q.host }));
     run('UPDATE games SET used_at = ? WHERE code = ?', usedAt, code);
@@ -146,7 +150,7 @@ function makeGame(code, pass = null, endsAt = null) { // pass: the host password
 
   const save = () => {
     epoch ||= crypto.randomUUID();
-    run('UPDATE games SET epoch = ?, mode = ?, one_each = ?, sit_out = ?, prizes = ?, used_at = ?, ask_gcash = ?, ends_at = ?, by_hand = ?, names = ? WHERE code = ?', epoch, mode, +oneEach, +sitOut, JSON.stringify(prizes), Date.now(), +askGcash, endsAt, +byHand, JSON.stringify(names), code);
+    run('UPDATE games SET epoch = ?, mode = ?, one_each = ?, sit_out = ?, prizes = ?, used_at = ?, ask_gcash = ?, ends_at = ?, by_hand = ?, names = ?, spin_ms = ? WHERE code = ?', epoch, mode, +oneEach, +sitOut, JSON.stringify(prizes), Date.now(), +askGcash, endsAt, +byHand, JSON.stringify(names), spinMs, code);
   };
   function addRecord(x) {
     // Game and device are the primary key, so the database itself refuses a second spin.
@@ -171,8 +175,8 @@ function makeGame(code, pass = null, endsAt = null) { // pass: the host password
   // What everyone sees, and what one page may see on top of it.
   const state = () => ({
     players: active().map(p => ({ pid: p.pid, name: p.name, out: p.out })),
-    spin: spin && { id: spin.id, names: spin.names, index: spin.index, jitter: spin.jitter, by: spin.by, rid: spin.rid, ms: SPIN_MS, elapsed: Date.now() - spin.at },
-    lastWinner, sitOut, askGcash, endsAt, over: over(), mode, byHand, names: byHand && mode === 'players' ? names.map(x => ({ name: x.name, out: x.out })) : [], prizes: prizesLeft(), hostHere: !!db || hostOpen(), spins: records.size,
+    spin: spin && { id: spin.id, names: spin.names, index: spin.index, jitter: spin.jitter, by: spin.by, rid: spin.rid, ms: spin.ms, elapsed: Date.now() - spin.at },
+    lastWinner, sitOut, askGcash, endsAt, endsIn: endsAt && Math.max(0, endsAt - Date.now()), over: over(), mode, byHand, spinMs: spinMs || SPIN_MS, names: byHand && mode === 'players' ? names.map(x => ({ name: x.name, out: x.out })) : [], prizes: prizesLeft(), hostHere: !!db || hostOpen(), spins: records.size,
     records: [...records.values()].slice(-30).map(x => ({ rid: x.rid, name: x.name, prize: x.prize }))
   });
   // A typed-names wheel: players ask to go on it, and the host accepts or ignores. `dev` ties an accepted name to its player and never leaves the server.
@@ -198,7 +202,7 @@ function makeGame(code, pass = null, endsAt = null) { // pass: the host password
     const x = m.p && records.get(m.p.dev);
     // GCash numbers leave the server only inside `host`.
     return { asked: m.p && asking() ? onList(m.p) ? 'in' : m.p.ask || 'can' : null, listedAs: m.p && asking() ? names.find(x => x.dev === m.p.dev)?.name : undefined, needGcash: askGcash && !!m.p && !x && !m.p.gcash, mine: x ? { rid: x.rid, name: x.name, prize: x.prize } : null,
-      host: m.host ? { saved: !!db, guarded: !!pass, epoch, mode, prizes, oneEach, askGcash, endsAt, byHand, names: names.map(x => x.name), asks: asking() ? active().filter(p => p.ask === 'waiting').map(p => ({ pid: p.pid, name: p.name })) : [], records: [...records.values()].map(q => q.gcash && numberOld(q) ? { ...q, gcash: '' } : q) } : undefined };
+      host: m.host ? { saved: !!db, guarded: !!pass, epoch, mode, prizes, oneEach, askGcash, endsAt, byHand, spinMs, names: names.map(x => x.name), asks: asking() ? active().filter(p => p.ask === 'waiting').map(p => ({ pid: p.pid, name: p.name })) : [], records: [...records.values()].map(q => q.gcash && numberOld(q) ? { ...q, gcash: '' } : q) } : undefined };
   };
 
   // What happened lately, for pages that check in. `n` numbers every change.
@@ -249,10 +253,10 @@ function makeGame(code, pass = null, endsAt = null) { // pass: the host password
   }
 
   function land(names, index, extra, done) { // turn the wheel, then settle the result
-    spin = { id: crypto.randomUUID(), at: Date.now(), names, index, jitter: 0.15 + Math.random() * 0.7, ...extra };
+    spin = { id: crypto.randomUUID(), at: Date.now(), ms: spinMs || SPIN_MS, names, index, jitter: 0.15 + Math.random() * 0.7, ...extra };
     lastWinner = null;
     broadcast();
-    setTimeout(() => { spin = null; lastWinner = done(); broadcast(); }, SPIN_MS);
+    setTimeout(() => { spin = null; lastWinner = done(); broadcast(); }, spin.ms);
   }
   // Each of these returns why it was refused, or nothing when it worked.
   function spinPlayers() {
@@ -374,13 +378,18 @@ function makeGame(code, pass = null, endsAt = null) { // pass: the host password
         epoch = clean(b.epoch, 40); mode = b.mode === 'prizes' ? 'prizes' : 'players'; oneEach = !!b.oneEach; askGcash = b.askGcash !== false;
         if (Number.isFinite(b.endsAt)) endsAt = b.endsAt;
         if (list.length) prizes = list;
-        byHand = !!b.byHand; names = cleanNames(b.names).slice(0, MAX_SLICES).map(name => ({ name, out: false }));
+        spinMs = cleanSpin(b.spinMs); byHand = !!b.byHand; names = cleanNames(b.names).slice(0, MAX_SLICES).map(name => ({ name, out: false }));
       }
       for (const x of Array.isArray(b.records) ? b.records : [])
         if (x?.dev && !records.has(String(x.dev))) addRecord({ rid: String(x.rid), name: clean(x.name, 24), prize: clean(x.prize, 24), at: Math.min(+x.at || 0, Date.now()), dev: String(x.dev), net: String(x.net), gcash: numberOld({ at: +x.at || 0 }) ? '' : cleanGcash(x.gcash) });
       save(); broadcast(); json(res, 200, { epoch });
     },
     '/ask-gcash': (b, res) => { askGcash = !!b.on; save(); broadcast(); reply(res); },
+    '/spin-time': (b, res) => { // a wheel already turning keeps its length
+      const ms = cleanSpin(b.ms);
+      if (!ms) return reply(res, 'Pick 2 to 30 seconds.', 400);
+      spinMs = ms; save(); broadcast(); reply(res);
+    },
     '/ends': (b, res) => {
       const at = cleanEnd(b.at);
       if (at === undefined) return reply(res, BAD_END, 400);
