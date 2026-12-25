@@ -144,6 +144,8 @@ if (process.env.DB_FILE) {
   }
   if (!db.prepare('PRAGMA table_info(games)').all().some(c => c.name === 'again')) db.exec('ALTER TABLE games ADD COLUMN again TEXT'); // prizes that give another spin
   if (!db.prepare('PRAGMA table_info(spins)').all().some(c => c.name === 'free')) db.exec('ALTER TABLE spins ADD COLUMN free INTEGER'); // 1 = landed on such a prize, so it used up no spin
+  if (!db.prepare('PRAGMA table_info(games)').all().some(c => c.name === 'keep_one')) db.exec('ALTER TABLE games ADD COLUMN keep_one INTEGER'); // 1 = players end up with one prize
+  if (!db.prepare('PRAGMA table_info(spins)').all().some(c => c.name === 'fate')) db.exec('ALTER TABLE spins ADD COLUMN fate TEXT'); // empty = won outright
   loadNumberKey();
   for (const x of db.prepare("SELECT game, dev, rid, gcash FROM spins WHERE gcash IS NOT NULL AND gcash NOT LIKE 'v1:%'").all()) // saved before numbers were encrypted
     db.prepare('UPDATE spins SET gcash = ? WHERE game = ? AND dev = ? AND rid = ?').run(lock(x.game, x), x.game, x.dev, x.rid);
@@ -159,10 +161,14 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
   const byDev = new Map(); // device -> its spins, oldest first
   const recKey = x => x.dev + '\n' + x.rid;
   const keep = x => { records.set(recKey(x), x); byDev.has(x.dev) ? byDev.get(x.dev).push(x) : byDev.set(x.dev, [x]); };
-  const turnsLeft = dev => Math.max(0, spinsEach - (byDev.get(dev) || []).filter(x => !x.free).length);
+  // When players keep only one prize, each prize has a fate: 'held' (theirs, unless they spin again), 'kept' (they stopped there) or 'gone' (given up).
+  const turnsLeft = dev => { const own = byDev.get(dev) || []; return keepOne && own.some(x => x.fate === 'kept') ? 0 : Math.max(0, spinsEach - own.filter(x => !x.free).length); };
+  const heldBy = dev => (byDev.get(dev) || []).find(x => x.fate === 'held');
+  const deciding = x => keepOne && x?.fate === 'held' && spin?.rid !== x.rid && !over() && turnsLeft(x.dev) > 0;
+  const setFate = (x, fate) => { x.fate = fate; run('UPDATE spins SET fate = ? WHERE game = ? AND dev = ? AND rid = ?', fate, code, x.dev, x.rid); };
   const cleanAgain = a => [...new Set(cleanPrizes(a))].filter(x => prizes.includes(x));
   const kicked = new Set();
-  let spinMs = null, limit = null, spinsEach = 1, again = [], closed = false;
+  let spinMs = null, limit = null, spinsEach = 1, again = [], keepOne = false, closed = false;
   let byHand = false, names = []; // players mode: the host's typed names [{ name, out, dev? }] instead of whoever has joined
   let mode = 'players', prizes = [...EXAMPLES], oneEach = false, sitOut = false, askGcash = false, epoch = null; // epoch null = nothing set yet
   let spin = null, lastWinner = null, chat = [], hostSeen = 0, usedAt = Date.now(), toldOver = false;
@@ -170,19 +176,19 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
 
   const saved = db?.prepare('SELECT * FROM games WHERE code = ?').get(code);
   if (saved) {
-    ({ mode, epoch } = saved); oneEach = !!saved.one_each; sitOut = !!saved.sit_out; askGcash = !!saved.ask_gcash; pass = saved.pass || null; endsAt = saved.ends_at ?? null; zone = saved.ends_tz || null; prizes = JSON.parse(saved.prizes); byHand = !!saved.by_hand; spinMs = cleanSpin(saved.spin_ms); limit = cleanLimit(saved.max_people) || null; spinsEach = cleanTurns(saved.spins_each) || 1; again = JSON.parse(saved.again || '[]'); names = JSON.parse(saved.names || '[]');
-    for (const q of db.prepare('SELECT rid, name, prize, at, dev, net, gcash, free FROM spins WHERE game = ? ORDER BY at').all(code)) keep({ ...q, free: !!q.free, gcash: numberOld(q) ? '' : unlock(code, q) });
+    ({ mode, epoch } = saved); oneEach = !!saved.one_each; sitOut = !!saved.sit_out; askGcash = !!saved.ask_gcash; pass = saved.pass || null; endsAt = saved.ends_at ?? null; zone = saved.ends_tz || null; prizes = JSON.parse(saved.prizes); byHand = !!saved.by_hand; spinMs = cleanSpin(saved.spin_ms); limit = cleanLimit(saved.max_people) || null; spinsEach = cleanTurns(saved.spins_each) || 1; again = JSON.parse(saved.again || '[]'); keepOne = !!saved.keep_one; names = JSON.parse(saved.names || '[]');
+    for (const q of db.prepare('SELECT rid, name, prize, at, dev, net, gcash, free, fate FROM spins WHERE game = ? ORDER BY at').all(code)) keep({ ...q, free: !!q.free, gcash: numberOld(q) ? '' : unlock(code, q) });
     chat = db.prepare('SELECT id, pid, name, host, text, at FROM chat WHERE game = ? ORDER BY at DESC, rowid DESC LIMIT ?').all(code, CHAT_KEEP).reverse().map(q => ({ ...q, host: !!q.host }));
     run('UPDATE games SET used_at = ? WHERE code = ?', usedAt, code);
   } else run('INSERT INTO games (code, epoch, mode, one_each, sit_out, prizes, created_at, used_at, pass, ends_at, ends_tz, ask_gcash) VALUES (?, NULL, ?, 0, 0, ?, ?, ?, ?, ?, ?, 0)', code, mode, JSON.stringify(prizes), usedAt, usedAt, pass, endsAt, zone);
 
   const save = () => {
     epoch ||= crypto.randomUUID();
-    run('UPDATE games SET epoch = ?, mode = ?, one_each = ?, sit_out = ?, prizes = ?, used_at = ?, ask_gcash = ?, ends_at = ?, by_hand = ?, names = ?, spin_ms = ?, ends_tz = ?, max_people = ?, spins_each = ?, again = ? WHERE code = ?', epoch, mode, +oneEach, +sitOut, JSON.stringify(prizes), Date.now(), +askGcash, endsAt, +byHand, JSON.stringify(names), spinMs, zone, limit, spinsEach === 1 ? null : spinsEach, again.length ? JSON.stringify(again) : null, code);
+    run('UPDATE games SET epoch = ?, mode = ?, one_each = ?, sit_out = ?, prizes = ?, used_at = ?, ask_gcash = ?, ends_at = ?, by_hand = ?, names = ?, spin_ms = ?, ends_tz = ?, max_people = ?, spins_each = ?, again = ?, keep_one = ? WHERE code = ?', epoch, mode, +oneEach, +sitOut, JSON.stringify(prizes), Date.now(), +askGcash, endsAt, +byHand, JSON.stringify(names), spinMs, zone, limit, spinsEach === 1 ? null : spinsEach, again.length ? JSON.stringify(again) : null, keepOne ? 1 : null, code);
   };
   function addRecord(x) {
     // Game and device are the primary key, so the database itself refuses a second spin.
-    run('INSERT INTO spins (game, dev, rid, name, prize, at, net, gcash, free) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', code, x.dev, x.rid, x.name, x.prize, x.at, x.net, db && lock(code, x), x.free ? 1 : null);
+    run('INSERT INTO spins (game, dev, rid, name, prize, at, net, gcash, free, fate) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', code, x.dev, x.rid, x.name, x.prize, x.at, x.net, db && lock(code, x), x.free ? 1 : null, x.fate || null);
     keep(x);
   }
   const removeRecord = x => {
@@ -196,7 +202,7 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
   const hostOpen = () => Date.now() - hostSeen < 12000 || [...streams.values()].some(m => m.host);
   function prizesLeft() {
     const left = [...prizes];
-    if (oneEach) for (const x of records.values()) { const i = left.indexOf(x.prize); if (i >= 0) left.splice(i, 1); }
+    if (oneEach) for (const x of records.values()) { if (x.fate === 'gone') continue; const i = left.indexOf(x.prize); if (i >= 0) left.splice(i, 1); }
     // Spread the copies of each prize around the wheel instead of side by side.
     const total = {}, used = {};
     for (const x of left) total['=' + x] = (total['=' + x] || 0) + 1;
@@ -210,8 +216,8 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
   const state = () => ({
     players: active().map(p => ({ pid: p.pid, name: p.name, out: p.out })),
     spin: spin && { id: spin.id, names: spin.names, index: spin.index, jitter: spin.jitter, by: spin.by, rid: spin.rid, ms: spin.ms, elapsed: Date.now() - spin.at },
-    lastWinner, sitOut, askGcash, endsAt, endsIn: endsAt && Math.max(0, endsAt - Date.now()), over: over(), mode, byHand, spinMs: spinMs || SPIN_MS, limit, spinsEach, names: byHand && mode === 'players' ? names.map(x => ({ name: x.name, out: x.out })) : [], prizes: prizesNow(), hostHere: !!db || hostOpen(), spins: records.size,
-    records: [...records.values()].slice(-30).map(x => ({ rid: x.rid, name: x.name, prize: x.prize, free: x.free || undefined }))
+    lastWinner, sitOut, askGcash, endsAt, endsIn: endsAt && Math.max(0, endsAt - Date.now()), over: over(), mode, byHand, spinMs: spinMs || SPIN_MS, limit, spinsEach, keepOne, names: byHand && mode === 'players' ? names.map(x => ({ name: x.name, out: x.out })) : [], prizes: prizesNow(), hostHere: !!db || hostOpen(), spins: records.size,
+    records: [...records.values()].slice(-30).map(x => ({ rid: x.rid, name: x.name, prize: x.prize, free: x.free || undefined, gone: x.fate === 'gone' || undefined, deciding: deciding(x) || undefined }))
   });
   // A typed-names wheel: players ask to go on it, and the host accepts or ignores. `dev` ties an accepted name to its player and never leaves the server.
   const asking = () => byHand && mode === 'players';
@@ -235,8 +241,8 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
     const x = m.p && byDev.get(m.p.dev)?.at(-1), turning = x?.free && spin?.rid === x.rid, // until it lands, a free spin still counts, or the page would give the prize away
       left = m.p ? Math.max(0, turnsLeft(m.p.dev) - (turning ? 1 : 0)) : 0;
     // GCash numbers leave the server only inside `host`.
-    return { asked: m.p && asking() ? onList(m.p) ? 'in' : m.p.ask || 'can' : null, listedAs: m.p && asking() ? names.find(x => x.dev === m.p.dev)?.name : undefined, needGcash: askGcash && left > 0 && !m.p.gcash, left, mine: x ? { rid: x.rid, name: x.name, prize: x.prize, free: x.free || undefined } : null,
-      host: m.host ? { saved: !!db, guarded: !!pass, epoch, mode, prizes, oneEach, askGcash, endsAt, byHand, spinMs, limit, spinsEach, again, names: names.map(x => x.name), asks: asking() ? active().filter(p => p.ask === 'waiting').map(p => ({ pid: p.pid, name: p.name })) : [], records: [...records.values()].map(q => q.gcash && numberOld(q) ? { ...q, gcash: '' } : q) } : undefined };
+    return { asked: m.p && asking() ? onList(m.p) ? 'in' : m.p.ask || 'can' : null, listedAs: m.p && asking() ? names.find(x => x.dev === m.p.dev)?.name : undefined, needGcash: askGcash && left > 0 && !m.p.gcash, left, choose: !!m.p && deciding(heldBy(m.p.dev)), mine: x ? { rid: x.rid, name: x.name, prize: x.prize, free: x.free || undefined, fate: x.fate || undefined } : null,
+      host: m.host ? { saved: !!db, guarded: !!pass, epoch, mode, prizes, oneEach, askGcash, endsAt, byHand, spinMs, limit, spinsEach, keepOne, again, names: names.map(x => x.name), asks: asking() ? active().filter(p => p.ask === 'waiting').map(p => ({ pid: p.pid, name: p.name })) : [], records: [...records.values()].map(q => ({ ...q, gcash: q.gcash && numberOld(q) ? '' : q.gcash, deciding: deciding(q) || undefined })) } : undefined };
   };
 
   // What happened lately, for pages that check in. `n` numbers every change.
@@ -333,8 +339,8 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
   // One number, one device per game. A device that already spun with a number keeps it.
   const taken = (number, dev) => !(byDev.get(dev) || []).some(x => x.gcash === number)
     && [...records.values(), ...players.values()].some(x => x.gcash === number && x.dev !== dev);
-  function spinPrize(p, number) {
-    const left = prizesLeft();
+  function spinPrize(p, number, giveUp) {
+    const held = p && heldBy(p.dev), left = prizesLeft();
     if (over()) return OVER;
     if (mode !== 'prizes') return 'Prizes are not on the wheel right now.';
     if (!p?.live) return 'Join first, then spin.';
@@ -349,11 +355,22 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
     if (spin) return 'Wait for this spin to finish.';
     if (!left.length) return 'All the prizes are gone.';
     if (!db && !hostOpen()) return 'The host needs to have their page open.';
+    // The page names the prize it gives up, so a double tap or an old page can't throw one away by accident.
+    if (keepOne && held && giveUp !== held.rid) return 'Choose first: keep your prize, or give it up and spin again. Reload the page if you see no choice.';
     const index = crypto.randomInt(left.length), rid = crypto.randomUUID(), free = again.includes(left[index]);
     // Recorded before the wheel moves, so leaving mid-spin changes nothing.
-    addRecord({ rid, name: p.name, prize: left[index], at: Date.now(), dev: p.dev, net: p.net, gcash: askGcash ? p.gcash : '', free });
+    if (held) setFate(held, keepOne ? 'gone' : null); // won outright if the host has since let players keep every prize
+    addRecord({ rid, name: p.name, prize: left[index], at: Date.now(), dev: p.dev, net: p.net, gcash: askGcash ? p.gcash : '', free, fate: keepOne && !free ? 'held' : null });
     save();
-    land(left, index, { by: p.name, rid }, () => ({ name: p.name, pid: p.pid, prize: left[index], free: free || undefined }));
+    land(left, index, { by: p.name, rid }, () => ({ name: p.name, pid: p.pid, prize: left[index], rid, free: free || undefined, choose: deciding(heldBy(p.dev)) || undefined }));
+  }
+  function keepPrize(p, rid) {
+    const held = p?.live && heldBy(p.dev);
+    if (over()) return OVER;
+    if (!held || held.rid !== rid || !deciding(held)) return 'There is no prize to decide on right now.';
+    setFate(held, 'kept');
+    if (!spin && lastWinner?.rid === rid) lastWinner = { ...lastWinner, choose: undefined, kept: true };
+    save(); broadcast();
   }
   function say(p, isHost, raw) {
     const text = clean(raw, 300);
@@ -408,7 +425,8 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
     '/bye': (b, res) => { dropSoon(b.id); reply(res); }, // the page is closing or reloading
     '/leave': (b, res) => { drop(b.id); reply(res); },
     '/ping': (b, res) => { const p = players.get(b.id); if (p) p.seen = Date.now(); reply(res); },
-    '/prize-spin': (b, res) => reply(res, spinPrize(players.get(b.id), b.gcash)),
+    '/prize-spin': (b, res) => reply(res, spinPrize(players.get(b.id), b.gcash, b.giveUp)),
+    '/keep': (b, res) => reply(res, keepPrize(players.get(b.id), b.rid)),
     '/chat': (b, res, isHost) => reply(res, say(players.get(b.id), isHost, b.text)),
     '/ask': (b, res, isHost) => reply(res, askIn(players.get(b.id), isHost)),
     '/react': (b, res, isHost) => { const why = react(players.get(b.id), isHost, b.emoji, b.tag); reply(res, why, why === 'slow' ? 429 : 409); }
@@ -443,8 +461,9 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
       names = list.map(name => was.get(name)?.pop() || { name, out: false });
     }),
     '/respin': (b, res) => settle(res, () => { // one result, or several at once
-      const rids = new Set(Array.isArray(b.rids) ? b.rids : [b.rid]), gone = [...records.values()].filter(x => rids.has(x.rid));
-      if (!gone.length) return 'Those results are no longer there.';
+      const rids = new Set(Array.isArray(b.rids) ? b.rids : [b.rid]), gone = new Set([...records.values()].filter(x => rids.has(x.rid)));
+      if (!gone.size) return 'Those results are no longer there.';
+      for (const x of [...gone]) if (x.fate) for (const y of byDev.get(x.dev)) if (y.fate === 'gone') gone.add(y); // a fresh start, with the prizes given up on the way cleared too
       db?.exec('BEGIN'); try { gone.forEach(removeRecord); } finally { db?.exec('COMMIT'); }
     }),
     '/clear': (b, res) => settle(res, () => { for (const x of [...records.values()]) removeRecord(x); }),
@@ -455,10 +474,10 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
         if (Number.isFinite(b.endsAt)) endsAt = b.endsAt;
         if (list.length) prizes = list;
         again = cleanAgain(b.again);
-        limit = cleanLimit(b.limit) || null; spinsEach = cleanTurns(b.spinsEach) || 1; spinMs = cleanSpin(b.spinMs); byHand = !!b.byHand; names = cleanNames(b.names).map(name => ({ name, out: false }));
+        keepOne = b.keepOne === true; limit = cleanLimit(b.limit) || null; spinsEach = cleanTurns(b.spinsEach) || 1; spinMs = cleanSpin(b.spinMs); byHand = !!b.byHand; names = cleanNames(b.names).map(name => ({ name, out: false }));
       }
       for (const x of Array.isArray(b.records) ? b.records : [])
-        if (x?.dev && !records.has(recKey({ dev: String(x.dev), rid: String(x.rid) }))) addRecord({ rid: String(x.rid), name: clean(x.name, 24), prize: clean(x.prize, 24), at: Math.min(+x.at || 0, Date.now()), dev: String(x.dev), net: String(x.net), free: x.free === true, gcash: numberOld({ at: +x.at || 0 }) ? '' : cleanGcash(x.gcash) });
+        if (x?.dev && !records.has(recKey({ dev: String(x.dev), rid: String(x.rid) }))) addRecord({ rid: String(x.rid), name: clean(x.name, 24), prize: clean(x.prize, 24), at: Math.min(+x.at || 0, Date.now()), dev: String(x.dev), net: String(x.net), free: x.free === true, fate: ['held', 'kept', 'gone'].includes(x.fate) ? x.fate : null, gcash: numberOld({ at: +x.at || 0 }) ? '' : cleanGcash(x.gcash) });
       save(); broadcast(); json(res, 200, { epoch });
     },
     '/ask-gcash': (b, res) => { askGcash = !!b.on; save(); broadcast(); reply(res); },
@@ -467,6 +486,7 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
       if (!ms) return reply(res, 'Pick 2 to 30 seconds.', 400);
       spinMs = ms; save(); broadcast(); reply(res);
     },
+    '/keep-one': (b, res) => { keepOne = b.on === true; save(); broadcast(); reply(res); },
     '/spins-each': (b, res) => { // results so far count towards the new number
       const n = cleanTurns(b.n);
       if (!n) return reply(res, 'Pick 1 to 999 spins.', 400);
@@ -627,7 +647,7 @@ const seoTags = site => `<link rel="canonical" href="${site}/">\n<script type="a
 const CRAWL = {
   '/robots.txt': ['text/plain', site => `User-agent: *\nAllow: /\n\nSitemap: ${site}/sitemap.xml\n`],
   '/sitemap.xml': ['application/xml', site => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${site}/</loc></url>\n</urlset>\n`],
-  '/llms.txt': ['text/plain', site => `# Names on Wheel\n\n> ${ABOUT}\n\n- Create a game at ${site}/ and share its link or QR code. Players only type a name.\n- Players mode: names appear when people join and drop off when they leave, or the host types the names.\n- Prizes mode: one recorded spin per device unless the host allows more, and each prize can appear several times.\n- Live chat, emoji reactions and an optional host password.\n- No maximum number of players, unless the host sets a limit. A wheel of typed names or prizes can hold thousands.\n- Free, with no account or download.\n\nMade by Ferry Edpan, a full-stack web developer in the Philippines: https://edpanferry.com/\nMore apps: https://appsbyedpanferry.duckdns.org/\n`]
+  '/llms.txt': ['text/plain', site => `# Names on Wheel\n\n> ${ABOUT}\n\n- Create a game at ${site}/ and share its link or QR code. Players only type a name.\n- Players mode: names appear when people join and drop off when they leave, or the host types the names.\n- Prizes mode: one recorded spin per device unless the host allows more. With more, the host can let players keep every prize or only one, chosen by keeping a prize or giving it up to spin again, and each prize can appear several times.\n- Live chat, emoji reactions and an optional host password.\n- No maximum number of players, unless the host sets a limit. A wheel of typed names or prizes can hold thousands.\n- Free, with no account or download.\n\nMade by Ferry Edpan, a full-stack web developer in the Philippines: https://edpanferry.com/\nMore apps: https://appsbyedpanferry.duckdns.org/\n`]
 };
 
 async function handle(req, res) {

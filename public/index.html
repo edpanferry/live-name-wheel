@@ -104,11 +104,11 @@ body:not(.home) h1{padding-right:52px}
 #banner{margin-top:20px}
 #fullBtn{position:absolute;z-index:3;top:0;left:0;width:48px;padding:0;display:grid;place-items:center}#fullBtn svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}#fullBtn .out,body.full #fullBtn .in{display:none}body.full #fullBtn .out{display:block}
 #fullBtn .tt{right:auto;left:0;bottom:auto;top:calc(100% + 8px)}#fullBtn:focus-visible .tt{visibility:visible;opacity:1}@media(hover:hover){#fullBtn:hover .tt{visibility:visible;opacity:1}}
-body.home #fullBtn,body:not(.full) #bigSpin{display:none}#bigSpin{width:min(420px,100%);margin:18px auto 0;min-height:64px}
+body.home #fullBtn,body:not(.full) #bigRow,#bigRow[hidden]{display:none}#bigRow{display:flex;gap:10px;width:min(420px,100%);margin:18px auto 0}#bigRow button{flex:1 1 0;margin:0;min-height:64px}#turn.pickOne{display:grid;gap:10px}#turn.pickOne[hidden]{display:none}#turn.pickOne #gBox{margin:0}#turn.pickOne #turnNote{margin:0;order:-1}.go.keep{background:#0b7a74}#turn.pickOne .go,#bigRow.pickOne .go{font-size:19px;line-height:1.2;padding:8px 12px;overflow-wrap:anywhere}#rList .gone{opacity:.72}#rList .gone s{text-decoration-thickness:2px}#oneBox{display:grid;gap:2px}#oneBox[hidden]{display:none}#oneBox p{margin:0;font-size:15px}
 html:has(body.full),body.full{overflow:hidden}body.full main>section{position:fixed;inset:0;z-index:12;min-height:0;padding:16px 20px;background:var(--sun);display:flex;flex-direction:column;justify-content:center;overflow:auto}
 body.full #stage{flex:none;margin:0 auto;width:min(100%,max(200px,calc(100dvh - 215px)))}body.full.spinner #stage{width:min(100%,max(200px,calc(100dvh - 316px)))}body.full #banner{flex:none;width:min(100%,820px);margin-inline:auto;font-size:clamp(26px,5vmin,56px)}body.full #react{flex:none;margin-top:18px}
 body.full #fullBtn{position:fixed;top:calc(14px + env(safe-area-inset-top));left:14px}
-@media(max-height:520px){body.full #stage{width:min(50vw,calc(100dvh - 66px));margin:0}body.full.spinner #stage{width:min(50vw,calc(100dvh - 66px))}body.full main>section{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px 24px;grid-template-rows:1fr auto 1fr;padding-left:76px}body.full #stage{grid-row:1/4}body.full #banner{margin:0;align-self:end}body.full #bigSpin{margin:0 auto;min-height:52px;align-self:center}body.full #react{margin:0;align-self:start}}
+@media(max-height:520px){body.full #stage{width:min(50vw,calc(100dvh - 66px));margin:0}body.full.spinner #stage{width:min(50vw,calc(100dvh - 66px))}body.full main>section{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px 24px;grid-template-rows:1fr auto 1fr;padding-left:76px}body.full #stage{grid-row:1/4}body.full #banner{margin:0;align-self:end}body.full #bigRow{margin:0 auto;align-self:center}body.full #bigRow button{min-height:52px}body.full #react{margin:0;align-self:start}}
 #ratePop{position:fixed;z-index:14;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));width:min(340px,calc(100vw - 32px));padding:14px 18px 16px;background:var(--card);border:3px solid var(--ink);border-radius:18px;animation:popin .25s ease-out}#ratePop .row{flex-wrap:nowrap}#ratePop h2{font-size:20px}#ratePop p{margin:0;font-size:15px}#ratePop .shut{width:44px;min-height:44px;padding:0;font-size:22px;flex:none}
 @media(prefers-reduced-motion:reduce){#ratePop{animation:none}}
 .stars{display:flex;margin:4px 0 2px -8px}.stars button{width:44px;min-height:44px;padding:0;border:0;border-radius:10px;background:none}.stars svg{display:block;width:28px;height:28px;margin:auto;overflow:visible}.stars .off{fill:#fff;stroke:var(--ink);stroke-width:2;stroke-linejoin:round}.stars .on{fill:var(--ink)}
@@ -116,7 +116,7 @@ ul.short{max-height:none}li.foldBox{padding:0;background:none}li .fold{min-heigh
 #endGame{justify-self:start;color:#9c0d18}#endYes{background:var(--red);color:#fff}
 #endAsk{border:3px solid var(--ink);border-radius:20px;padding:20px;background:var(--card);color:var(--ink);width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto}#endAsk::backdrop{background:#23123acc}#endForm{display:grid;gap:16px}#endForm h2,#endForm p{margin:0}#endForm label{display:grid;gap:6px;font-weight:800}#endForm input{flex:none;width:100%}#endErr{color:#9c0d18;font-weight:800}#endForm .row button{flex:1 1 150px}
 #endedBox{display:grid;gap:12px;outline:0}#endedBox p{margin:0}#endedBox a{color:inherit;font-weight:800}#endedBox[hidden],#endPwBox[hidden]{display:none!important}
-body.ended aside>:not(h1):not(#endedBox),body.ended #react,body.ended #chat,body.ended #qrBtn,body.ended #bigSpin{display:none!important}
+body.ended aside>:not(h1):not(#endedBox),body.ended #react,body.ended #chat,body.ended #qrBtn,body.ended #bigRow{display:none!important}
 #eachBox{flex-wrap:nowrap}#eachBox[hidden]{display:none}#eachBox label{font-weight:800}#eachBox div{display:flex;gap:6px}#eachBox button{width:44px;padding:0;font-size:22px}#each{width:68px;flex:none;padding:0 4px;text-align:center;font-weight:800;appearance:textfield;-moz-appearance:textfield}#each::-webkit-inner-spin-button{display:none}
 #pickBar{display:grid;gap:12px;padding:14px;border:3px solid var(--ink);border-radius:14px;background:var(--card)}#pickBar[hidden]{display:none}#pickBar .row{justify-content:flex-start}#turnNote{margin-top:10px}.chips{display:flex;flex-wrap:wrap;gap:8px;max-height:150px;overflow:auto;scrollbar-width:thin}.chips button{min-height:40px;padding:0 14px;border-radius:999px;font-size:15px;background:#fff;max-width:100%;overflow-wrap:anywhere}#againBox summary{min-height:44px;display:flex;align-items:center;gap:12px;font-weight:800;cursor:pointer;list-style:none}#againBox summary::-webkit-details-marker{display:none}#againBox summary::after{content:'';width:9px;height:9px;margin-bottom:4px;border:solid var(--ink);border-width:0 3px 3px 0;transform:rotate(45deg)}#againBox[open] summary::after{transform:rotate(225deg);margin-bottom:-4px}#againBox p{margin:0 0 12px}.chips button[aria-pressed=true]{background:var(--ink);color:#fff}#pickGo{background:var(--ink);color:#fff}
 #results li.can{cursor:pointer;justify-content:flex-start}#results li.can>div{flex:1}#results li input{width:24px;height:24px;margin:0;flex:none;accent-color:var(--ink);cursor:pointer}
@@ -140,7 +140,7 @@ body.ended aside>:not(h1):not(#endedBox),body.ended #react,body.ended #chat,body
   <div id="stage"><svg id="pin" viewBox="0 -10 44 66" aria-hidden="true"><path d="M22 54 4 22a20 20 0 1 1 36 0Z" fill="#e8303a" stroke="#23123a" stroke-width="4" stroke-linejoin="round"/><circle cx="22" cy="19" r="6" fill="#fff"/></svg>
   <canvas id="wheel" role="img" aria-label="Wheel of names"></canvas></div>
   <div id="banner" role="status">Connecting…</div>
-  <button type="button" id="bigSpin" class="go" hidden>Spin</button>
+  <div id="bigRow" hidden><button type="button" id="bigKeep" class="go keep" hidden></button><button type="button" id="bigSpin" class="go" hidden>Spin</button></div>
   <div id="react" role="group" aria-label="Quick reactions"></div>
 </section>
 <aside>
@@ -168,7 +168,7 @@ body.ended aside>:not(h1):not(#endedBox),body.ended #react,body.ended #chat,body
   <div id="play" class="pane">
   <form id="join"><input type="text" id="name" maxlength="18" placeholder="Your name" aria-label="Your name" autocomplete="off"><div class="ask" id="gField"><input type="tel" id="gcash" maxlength="20" placeholder="GCash number" aria-label="GCash number" autocomplete="tel" inputmode="tel"><button type="button" class="q" aria-label="About your GCash number" aria-describedby="note1">?</button><span class="note" id="note1" role="tooltip">Only the host sees your number, to send your prize. It’s deleted 7 days after your spin. Never share your MPIN or a one-time code with anyone.</span></div><button class="main">Join the wheel</button></form>
   <div id="joined" class="row" hidden><p><span id="as"></span> <b id="me"></b>. <span id="bye"></span></p><button id="leave">Leave</button></div>
-  <div id="turn" hidden><div id="gBox" class="ask" hidden><input type="tel" id="gcash2" maxlength="20" placeholder="GCash number" aria-label="GCash number" autocomplete="tel" inputmode="tel"><button type="button" class="q" aria-label="About your GCash number" aria-describedby="note2">?</button><span class="note" id="note2" role="tooltip">Only the host sees your number, to send your prize. It’s deleted 7 days after your spin. Never share your MPIN or a one-time code with anyone.</span></div><button id="mySpin" class="go">Spin for a prize</button><p id="turnNote"></p></div>
+  <div id="turn" hidden><div id="gBox" class="ask" hidden><input type="tel" id="gcash2" maxlength="20" placeholder="GCash number" aria-label="GCash number" autocomplete="tel" inputmode="tel"><button type="button" class="q" aria-label="About your GCash number" aria-describedby="note2">?</button><span class="note" id="note2" role="tooltip">Only the host sees your number, to send your prize. It’s deleted 7 days after your spin. Never share your MPIN or a one-time code with anyone.</span></div><button type="button" id="myKeep" class="go keep" hidden></button><button id="mySpin" class="go">Spin for a prize</button><p id="turnNote"></p></div>
   <div id="askMe" class="row" hidden><p id="askNote"></p><button id="askBtn" class="main"></button></div>
   <div id="asks" hidden><h2 id="aCount"></h2><ul id="aList"></ul><p id="aMore" hidden></p></div>
   <button id="spin" hidden>Spin</button>
@@ -183,6 +183,7 @@ body.ended aside>:not(h1):not(#endedBox),body.ended #react,body.ended #chat,body
     <form id="nameBox" hidden><label for="names">Names, one on each line</label><textarea id="names" rows="8" spellcheck="false" autocomplete="off" placeholder="Ana&#10;Ben&#10;Carlo"></textarea>
       <div class="row"><button id="saveNames">Save names</button><span id="nCount"></span></div></form>
     <div id="eachBox" class="row" hidden><label for="each">Spins per player</label><div><button type="button" id="eachLess" aria-label="One spin fewer">−</button><input type="number" id="each" min="1" max="999" step="1" inputmode="numeric"><button type="button" id="eachMore" aria-label="One spin more">+</button></div></div>
+    <div id="oneBox" hidden><label class="check"><input type="checkbox" id="keepOne"> Players keep only one prize</label><p>After each spin, they keep the prize or give it up and spin again. The last spin is final.</p></div>
     <form id="prizeBox" hidden><h3>Prizes, and how many times each is on the wheel</h3><div id="rows"></div>
       <div class="row"><button type="button" id="addPrize">Add a prize</button><span id="slices"></span></div>
       <label class="check"><input type="checkbox" id="oneEach"> Each win takes one copy off the wheel</label>
@@ -215,7 +216,7 @@ body.ended aside>:not(h1):not(#endedBox),body.ended #react,body.ended #chat,body
 <dl>
 <div><dt>What is Names on Wheel?</dt><dd>It’s a free wheel of names that a whole group shares live. Everyone who joins appears on the wheel, and everyone watches the same spin on their own screen.</dd></div>
 <div><dt>How do I start a game?</dt><dd>Click Create game, then share the link or QR code. You’re the host, so you control the spin. Players only type a name.</dd></div>
-<div><dt>Can I put prizes on the wheel?</dt><dd>Yes. Switch the wheel to prizes, type each prize and choose how many times it appears. Each device gets one spin, or more if the host allows it. The host can also mark prizes that give another spin, and every result stays recorded even if the player leaves.</dd></div>
+<div><dt>Can I put prizes on the wheel?</dt><dd>Yes. Switch the wheel to prizes, type each prize and choose how many times it appears. Each device gets one spin, or more if the host allows it. The host can also mark prizes that give another spin, or let players keep only one prize: keep it, or give it up and spin again. Every result stays recorded even if the player leaves.</dd></div>
 <div><dt>How many people can play?</dt><dd>There’s no maximum number of players, unless the host sets a limit. You can also type thousands of names or prizes.</dd></div>
 <div><dt>Is it free? Do I need an account?</dt><dd>It’s free, and nobody needs an account or a download. It works in the browser on phones and computers.</dd></div>
 <div><dt>What happens when someone leaves?</dt><dd>Their name drops off the players’ wheel automatically, so you only pick from people who are still there.</dd></div>
@@ -334,7 +335,7 @@ function draw() {
 }
 
 // A good moment to ask for a rating: a spin has just landed and nobody is busy with something else.
-const quiet = () => !dead && !st.spin && !full && !document.hidden && $('chatBox').hidden && !document.querySelector('dialog[open]') && !document.activeElement?.matches('input,textarea,select');
+const quiet = () => !dead && !st.spin && !st.choose && !full && !document.hidden && $('chatBox').hidden && !document.querySelector('dialog[open]') && !document.activeElement?.matches('input,textarea,select');
 function animate(s) {
   cancelAnimationFrame(raf);
   s.roll = { from: underPin(s.names.length), done: 0, rows: Math.round(s.ms / 1000 * 16) };
@@ -389,6 +390,8 @@ let full = false;
 function showFull() {
   const turn = !prizeTurn() ? !$('spin').hidden && $('spin') : $('mySpin'), b = $('bigSpin');
   b.hidden = !turn; b.textContent = turn ? turn.textContent : ''; b.disabled = !turn || turn.disabled;
+  const k = $('bigKeep'); k.hidden = !me || st.mode !== 'prizes' || !st.choose; k.textContent = $('myKeep').textContent; k.disabled = $('myKeep').disabled;
+  $('bigRow').hidden = b.hidden && k.hidden; $('bigRow').classList.toggle('pickOne', !k.hidden);
   document.body.classList.toggle('full', full); document.body.classList.toggle('spinner', full && (!!turn || st.mode === 'prizes' && !!me)); // keeps the wheel's size when a prize spin starts
 }
 // A prize spin that still needs a GCash number is done from the normal page.
@@ -401,6 +404,7 @@ function setFull(on) {
   if (on) document.documentElement.requestFullscreen?.().catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
 }
 $('fullBtn').onclick = () => setFull(!full);
+$('bigKeep').onclick = () => $('myKeep').click();
 $('bigSpin').onclick = () => (prizeTurn() ? $('mySpin') : $('spin')).click();
 addEventListener('fullscreenchange', () => document.fullscreenElement || setFull(false));
 addEventListener('keydown', e => e.key === 'Escape' && full && !document.querySelector('dialog[open]') && setFull(false));
@@ -495,7 +499,7 @@ let picked = null, pickSure = 0;
 function showPicks(full) {
   $('pickBox').hidden = !st.host || full.length < 2 && !picked; $('pickOn').hidden = !!picked; $('pickBar').hidden = !picked;
   if (!picked) return;
-  const by = new Map(); for (const x of full) by.has(x.prize) ? by.get(x.prize).push(x.rid) : by.set(x.prize, [x.rid]);
+  const by = new Map(); for (const x of full) if (x.fate !== 'gone') by.has(x.prize) ? by.get(x.prize).push(x.rid) : by.set(x.prize, [x.rid]);
   const key = JSON.stringify([...by].map(([p, r]) => [p, r.length]));
   if ($('pickPrizes').dataset.key !== key) {
     $('pickPrizes').dataset.key = key;
@@ -523,7 +527,7 @@ function render() {
   }
   b.className = !st.spin && w ? 'win' : '';
   b.textContent = st.over && !st.spin && !w ? 'This game has ended' : st.spin ? (st.spin.by ? `${st.spin.by} is spinning…` : 'Spinning…')
-    : prize ? (w ? `${w.name} got: ${w.prize}${w.free ? '. Spin again!' : ''}` : st.prizes.length ? (st.spinsEach > 1 ? `${st.spinsEach} spins each` : 'One spin each') : 'All the prizes are gone') : w ? (w.left ? `${w.name} won, but left. Spin again!` : me && w.pid === me.pid ? `You win, ${w.name}!` : `${w.name} wins!`)
+    : prize ? (w?.kept ? `${w.name} keeps: ${w.prize}!` : w ? `${w.name} got: ${w.prize}${w.free ? '. Spin again!' : w.choose ? '. Keep it or spin again?' : ''}` : st.prizes.length ? (st.spinsEach > 1 ? `${st.spinsEach} spins each${st.keepOne ? ', one prize to keep' : ''}` : 'One spin each') : 'All the prizes are gone') : w ? (w.left ? `${w.name} won, but left. Spin again!` : me && w.pid === me.pid ? `You win, ${w.name}!` : `${w.name} wins!`)
     : on.length > 1 ? 'Ready to spin' : hand ? 'Waiting for names' : 'Waiting for players';
   $('wheelNames').hidden = !hand; $('people').hidden = hand && !live.length;
   $('wCount').textContent = st.names?.length ? `${on.length} ${on.length === 1 ? 'name' : 'names'} on the wheel` : 'No names on the wheel yet';
@@ -545,6 +549,7 @@ function render() {
   if (!sliding) $('spinLen').value = (st.spinMs || 6500) / 1000;
   showLen();
   if (!endDirty) $('endAt').value = st.endsAt ? localTime(st.endsAt) : '';
+  $('oneBox').hidden = !prize || !(st.spinsEach > 1); $('keepOne').checked = !!st.keepOne;
   $('eachBox').hidden = !prize; if (!eachTimer && document.activeElement !== $('each')) $('each').value = st.spinsEach || 1;
   $('eachLess').disabled = +$('each').value < 2;
   if (!limitDirty) $('limit').value = st.limit || '';
@@ -560,7 +565,11 @@ function render() {
   const done = st.records.filter(x => x.rid !== st.spin?.rid), mine = st.mine, left = st.left, each = st.spinsEach, busy = mine && mine.rid === st.spin?.rid;
   $('turn').hidden = !prize || !me; $('mySpin').hidden = !left;
   $('mySpin').disabled = !!st.over || !!st.spin || !st.hostHere || !st.prizes.length;
-  $('turnNote').textContent = busy ? 'Good luck!' : !left ? (each > 1 ? `This device has used its ${each} spins. The last prize was: ${mine?.prize}` : `This device has had its spin. ${mine?.name} got: ${mine?.prize}`) : st.over ? 'This game has ended.' : !st.prizes.length ? 'All the prizes are gone.' : !st.hostHere ? 'You can spin once the host has their page open.' : st.spin ? 'You can go after this spin.' : mine ? `You got: ${mine.prize}${mine.free ? ', so you spin again' : ''}. ${left} ${left === 1 ? 'spin' : 'spins'} left.` : each > 1 ? `You get ${each} spins.` : 'You get one spin.';
+  const choose = !!st.choose && !!mine, one = !!st.keepOne && !!mine?.fate;
+  $('turn').classList.toggle('pickOne', choose); $('myKeep').hidden = !choose; $('myKeep').disabled = false;
+  $('myKeep').textContent = choose ? `Keep ${mine.prize}` : ''; $('mySpin').textContent = choose ? `Give it up and spin (${left} left)` : 'Spin for a prize';
+  $('turnNote').textContent = busy ? 'Good luck!' : choose ? `You got: ${mine.prize}. ${!st.prizes.length ? 'No other prizes are left on the wheel right now.' : left === 1 ? 'Keep it, or give it up for your last spin. That one is final.' : 'Keep it, or give it up and spin again.'}`
+    : one && (!left || st.over) ? mine.fate === 'kept' ? `You kept: ${mine.prize}. Enjoy your prize!` : `Your final prize is: ${mine.prize}.` : !left ? (each > 1 ? `This device has used its ${each} spins. The last prize was: ${mine?.prize}` : `This device has had its spin. ${mine?.name} got: ${mine?.prize}`) : st.over ? 'This game has ended.' : !st.prizes.length ? 'All the prizes are gone.' : !st.hostHere ? 'You can spin once the host has their page open.' : st.spin ? 'You can go after this spin.' : mine ? `You got: ${mine.prize}${mine.free ? ', so you spin again' : ''}. ${left} ${left === 1 ? 'spin' : 'spins'} left.` : each > 1 ? `You get ${each} spins.` : 'You get one spin.';
   $('rNone').hidden = st.spins > (st.spin?.rid ? 1 : 0); $('rCount').textContent = `Results: ${st.spins - (st.spin?.rid ? 1 : 0)}`;
   const all = st.host?.records || [], full = st.host ? all.filter(x => x.rid !== st.spin?.rid) : done;
   const ticked = document.activeElement?.dataset?.rid; // the list is drawn again below, so remember where the keyboard was
@@ -569,20 +578,22 @@ function render() {
   showPicks(full);
   $('rList').replaceChildren(...full.slice().reverse().map(x => {
     const li = document.createElement('li'), t = document.createElement('div'), n = document.createElement('b');
-    n.textContent = x.name; t.append(n, ' got: ' + x.prize);
+    const gone = x.gone || x.fate === 'gone', prizeText = document.createElement(gone ? 's' : 'span');
+    prizeText.textContent = x.prize; n.textContent = x.name; t.append(n, gone ? ' gave up: ' : x.fate === 'kept' ? ' kept: ' : ' got: ', prizeText); if (gone) li.className = 'gone';
+    if (x.deciding) { const m = document.createElement('small'); m.textContent = 'Still deciding'; t.append(m); }
     if (x.free) { const m = document.createElement('small'); m.textContent = 'Spin again prize'; t.append(m); }
-    if (x.gcash) { // only the host's page is ever sent this
+    if (x.gcash && !gone) { // only the host's page is ever sent this
       const g = document.createElement('span'), b = document.createElement('button'), tip = document.createElement('span');
       g.className = 'gc' + (tipOpen === x.rid ? ' open' : ''); b.type = 'button'; b.textContent = 'GCash'; b.ariaLabel = `GCash number of ${x.name}`; b.ariaExpanded = tipOpen === x.rid;
       tip.className = 'tip'; tip.id = 'tip-' + x.rid; tip.role = 'tooltip'; tip.textContent = spaced(x.gcash); b.setAttribute('aria-describedby', tip.id);
       b.onclick = () => { tipOpen = tipOpen === x.rid ? null : x.rid; render(); document.getElementById('tip-' + x.rid)?.previousSibling.focus(); };
       g.append(b, tip); t.append(' ', g);
     }
-    if (x.gcash && all.some(y => y.gcash === x.gcash && y.at < x.at)) { const m = document.createElement('small'); m.textContent = `Same GCash number as ${all.find(y => y.gcash === x.gcash && y.at < x.at).name}`; t.append(m); }
-    const twin = st.host && all.find(y => y !== x && y.net === x.net && y.at < x.at);
+    if (x.gcash && all.some(y => y.gcash === x.gcash && y.dev !== x.dev && y.at < x.at)) { const m = document.createElement('small'); m.textContent = `Same GCash number as ${all.find(y => y.gcash === x.gcash && y.dev !== x.dev && y.at < x.at).name}`; t.append(m); }
+    const twin = st.host && all.find(y => y.dev !== x.dev && y.net === x.net && y.at < x.at);
     if (twin) { const m = document.createElement('small'); m.textContent = `Same network and browser type as ${twin.name}`; t.append(m); }
     li.append(t);
-    if (picked) {
+    if (gone) { /* goes away with the player's final prize */ } else if (picked) {
       const c = document.createElement('input'); c.type = 'checkbox'; c.checked = picked.has(x.rid); c.dataset.rid = x.rid; c.ariaLabel = `${x.name}, ${x.prize}`;
       c.onchange = () => { c.checked ? picked.add(x.rid) : picked.delete(x.rid); showPicks(full); };
       li.className = 'can'; li.prepend(c); li.onclick = e => { if (!e.target.closest('button,input')) c.click(); };
@@ -847,6 +858,8 @@ const setEach = (v, wait = 400) => {
   clearTimeout(eachTimer);
   eachTimer = setTimeout(async () => { const n = +$('each').value; await act('/spins-each', { n }); if (n === +$('each').value) eachTimer = 0; }, wait);
 };
+$('keepOne').onchange = e => act('/keep-one', { on: e.target.checked });
+$('myKeep').onclick = () => { $('mySpin').disabled = $('myKeep').disabled = true; act('/keep', { id: me.id, rid: st.mine.rid }).then(() => render()); };
 $('eachLess').onclick = () => setEach(+$('each').value - 1);
 $('eachMore').onclick = () => setEach(+$('each').value + 1);
 $('each').onfocus = () => $('each').select();
@@ -859,7 +872,7 @@ $('endAt').oninput = () => { endDirty = true; $('saveEnd').disabled = !$('endAt'
 const setEnd = at => post('/ends', { host, at, zone: myZone() }).then(() => { endDirty = false; fail(); hurry(); }, e => e.locked ? relock() : fail(e));
 $('endBox').onsubmit = e => { e.preventDefault(); const at = typedTime('endAt'); if (at) setEnd(at); };
 $('noEnd').onclick = () => setEnd(null);
-$('mySpin').onclick = () => { $('mySpin').disabled = true; act('/prize-spin', { id: me.id, gcash: st.needGcash ? $('gcash2').value : undefined }).then(() => render()); };
+$('mySpin').onclick = () => { $('mySpin').disabled = $('myKeep').disabled = true; act('/prize-spin', { id: me.id, giveUp: st.choose ? st.mine.rid : undefined, gcash: st.needGcash ? $('gcash2').value : undefined }).then(() => render()); };
 $('source').onchange = e => act('/source', { byHand: e.target.value === 'hand' });
 $('names').oninput = () => { namesDirty = true; $('t-host').textContent = 'Setup •'; countNames(); };
 $('nameBox').onsubmit = async e => {
@@ -887,7 +900,7 @@ $('clear').onclick = () => {
 };
 $('csv').onclick = () => {
   const cell = v => '"' + String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"';
-  const rows = [['Name', 'GCash number', 'Prize', 'Time'], ...st.host.records.filter(x => x.rid !== st.spin?.rid).map(x => [x.name, spaced(x.gcash || ''), x.prize, new Date(x.at).toLocaleString()])];
+  const rows = [['Name', 'GCash number', 'Prize', 'Status', 'Time'], ...st.host.records.filter(x => x.rid !== st.spin?.rid).map(x => [x.name, spaced(x.gcash || ''), x.prize, x.fate === 'gone' ? 'Given up' : x.deciding ? 'Still deciding' : x.free ? 'Spin again prize' : 'Won', new Date(x.at).toLocaleString()])];
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(x => x.map(cell).join(',')).join('\r\n')], { type: 'text/csv' }));
   a.download = 'wheel-results.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
