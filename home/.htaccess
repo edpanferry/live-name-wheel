@@ -1,0 +1,13 @@
+Options -Indexes
+RewriteEngine On
+RewriteCond %{HTTPS} !=on
+RewriteCond %{REQUEST_URI} !^/\.well-known/
+RewriteRule ^ https://appsbyedpanferry.duckdns.org%{REQUEST_URI} [R=301,L]
+RewriteRule ^index\.html$ / [R=301,L]
+AddDefaultCharset utf-8
+<IfModule mod_headers.c>
+Header set X-Content-Type-Options nosniff
+Header set X-Frame-Options DENY
+Header set Referrer-Policy strict-origin-when-cross-origin
+Header set Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+</IfModule>

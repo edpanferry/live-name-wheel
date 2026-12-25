@@ -1,0 +1,18 @@
+# Apps by Ferry Edpan
+
+> Free web apps made by Ferry Edpan, a full-stack web developer in the Philippines. Try Names on Wheel, a live spinner for groups, classes and giveaways.
+
+Ferry Edpan builds WordPress sites and custom Laravel and React web apps for growing businesses.
+
+## Public apps
+
+- [Names on Wheel](https://namesonwheel.appsbyedpanferry.duckdns.org/): A free live wheel of names. Everyone joins from their own phone and sees the same spin. The wheel can hold players or prizes. No sign-up. Details: https://namesonwheel.appsbyedpanferry.duckdns.org/llms.txt
+
+## About Ferry
+
+- [Main website](https://edpanferry.com/): Services, projects and contact
+- [LinkedIn](https://www.linkedin.com/in/edpanferry/)
+- [Upwork](https://www.upwork.com/freelancers/~01c3125e791614570d)
+- [Fiverr](https://www.fiverr.com/ferryedpan)
+- [OnlineJobs.ph](https://www.onlinejobs.ph/jobseekers/info/900915)
+- [GitHub](https://github.com/edpanferry)
