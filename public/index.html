@@ -7,7 +7,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Names on Wheel">
 <meta property="og:title" content="{{title}}">
-<meta property="og:description" content="Join with your name and watch the wheel spin live, with prizes, chat and reactions.">
+<meta property="og:description" content="{{about}}">
 <meta property="og:url" content="{{site}}{{path}}">
 <meta property="og:image" content="{{site}}/share.png?v=2">
 <meta property="og:image:type" content="image/png">
@@ -82,8 +82,10 @@ main{padding-bottom:100px}body.home #chat{display:none}
 #rList{scrollbar-width:thin;scrollbar-color:#23123a40 transparent}#rList:hover,#rList:focus-within{scrollbar-color:#23123a80 transparent}
 #qrBtn{position:fixed;z-index:15;top:calc(14px + env(safe-area-inset-top));right:14px;width:48px;padding:0;display:grid;place-items:center}#qrBtn svg{width:26px;height:26px;fill:currentColor}
 body:not(.home) h1{padding-right:52px}
-#qrBig{border:3px solid var(--ink);border-radius:20px;padding:20px;background:var(--card);color:var(--ink);text-align:center;width:min(520px,calc(100vw - 32px),calc(100dvh - 170px));min-width:260px;max-width:calc(100vw - 32px);overflow:auto}#qrBig::backdrop{background:#23123acc}
-#qrBig svg{display:block;width:100%;height:auto;background:#fff;border-radius:10px}#qrBig p{margin:12px 0 0;overflow-wrap:anywhere;font-weight:800}#qrBig .row{margin-bottom:12px;flex-wrap:nowrap}#qrBig .row button{width:48px;padding:0;font-size:22px;flex:none}#qrBig h2{margin:0}
+#scan{display:flex;align-items:center;justify-content:center;gap:10px}#scan[hidden]{display:none}#scan svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#scanView{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;background:var(--ink)}#scanVideo{display:block;width:100%;height:100%;object-fit:cover}#scanView::after{content:"";position:absolute;inset:14%;border:4px solid var(--sun);border-radius:18px;pointer-events:none}
+#qrBig,#scanBox{border:3px solid var(--ink);border-radius:20px;padding:20px;background:var(--card);color:var(--ink);text-align:center;width:min(520px,calc(100vw - 32px),calc(100dvh - 170px));min-width:260px;max-width:calc(100vw - 32px);overflow:auto}#qrBig::backdrop,#scanBox::backdrop{background:#23123acc}
+#qrBig svg{display:block;width:100%;height:auto;background:#fff;border-radius:10px}#qrBig p,#scanBox p{margin:12px 0 0;overflow-wrap:anywhere;font-weight:800}#qrBig .row,#scanBox .row{margin-bottom:12px;flex-wrap:nowrap}#qrBig .row button,#scanBox .row button{width:48px;padding:0;font-size:22px;flex:none}#qrBig h2,#scanBox h2{margin:0}
 @media(min-width:1025px),(min-width:761px) and (orientation:landscape){main>section{top:24px;min-height:calc(100dvh - 48px);display:flex;flex-direction:column;justify-content:center}#stage{margin:0 auto;width:min(100%,max(240px,calc(100dvh - 250px)))}body.home main{align-items:center;padding-bottom:24px}}
 #about{display:none}body.home #about{display:block;background:var(--card);border-top:4px solid var(--ink)}#about>div{max-width:1360px;margin:auto;padding:48px 20px 40px}#about h2{font-size:clamp(28px,4vw,38px);margin-bottom:28px;text-align:left}#about dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px 48px;margin:0}#about dt{font-weight:800;font-size:19px;line-height:1.3}#about dd{margin:6px 0 0;max-width:60ch}#about p{margin:36px 0 0}#about a{color:inherit;font-weight:800}
 #keep{flex:none;max-width:100%}#copyHost{width:194px;padding-right:50px;text-align:left}#keep .note{left:0;right:auto;width:270px}#keep .note::after{right:auto;left:163px}#askRow{padding-right:50px}#askRow input{padding:0;flex:none}
@@ -141,7 +143,7 @@ body.full #fullBtn{position:fixed;top:calc(14px + env(safe-area-inset-top));left
       <div class="ask when"><label for="newEnd">End time (optional)</label><button type="button" class="q" aria-label="About the end time" aria-describedby="note7">?</button><span class="note" id="note7" role="tooltip">After this time nobody can join or spin. Results are kept, and you can reopen the game.</span></div>
       <input type="datetime-local" id="newEnd">
       <button id="create" class="go">Create game</button></form>
-    <form id="enter" hidden><h2>Join a game</h2><input type="text" id="code" placeholder="Game code or link" aria-label="Game code or link" autocomplete="off" autocapitalize="characters" spellcheck="false"><input type="text" id="who" maxlength="18" placeholder="Your name" aria-label="Your name" autocomplete="off"><button class="main">Join game</button></form>
+    <form id="enter" hidden><h2>Join a game</h2><button type="button" id="scan" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16"/></svg>Scan QR code</button><input type="text" id="code" placeholder="Game code or link" aria-label="Game code or link" autocomplete="off" autocapitalize="characters" spellcheck="false"><input type="text" id="who" maxlength="18" placeholder="Your name" aria-label="Your name" autocomplete="off"><button class="main">Join game</button></form>
     <div id="mineBox" hidden><h2>Games you host</h2><ul id="games"></ul></div>
   </div>
   <div id="place" class="row"><p>Game code: <b id="codeNow"></b></p><a href="/">Main page</a></div>
@@ -200,6 +202,7 @@ body.full #fullBtn{position:fixed;top:calc(14px + env(safe-area-inset-top));left
 </dl>
 <p>Made by <a href="https://edpanferry.com/">Ferry Edpan</a>. See <a href="https://appsbyedpanferry.duckdns.org/">more apps by Ferry</a>.</p></div></section>
 <button id="qrBtn" aria-label="Show QR code to join" title="Show QR code" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M2 2h9v9H2zm2.500 2.500v4h4v-4zM13 2h9v9h-9zm2.500 2.500v4h4v-4zM2 13h9v9H2zm2.500 2.500v4h4v-4zM13 13h3v3h-3zm6 0h3v3h-3zm-3 3h3v3h-3zm-3 3h3v3h-3zm6 0h3v3h-3z"/></svg></button>
+<dialog id="scanBox" aria-labelledby="scanTitle"><div class="row"><h2 id="scanTitle">Scan QR code</h2><button type="button" id="scanHide" aria-label="Close">×</button></div><div id="scanView"><video id="scanVideo" playsinline muted></video></div><p id="scanSay" role="status"></p></dialog>
 <dialog id="qrBig" aria-labelledby="qrTitle"><div class="row"><h2 id="qrTitle">Scan to join</h2><button id="qrHide" aria-label="Close">×</button></div><div id="qrPic"></div><p id="qrLink"></p></dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" integrity="sha384-mZT2gIty7ZDdOGkxfP6joZcYdMW1Jvj9dRlfpTmaJAKKXTqzygtB22k7FLe+KZC1" crossorigin="anonymous"></script>
 <script>{
@@ -366,6 +369,7 @@ function countNames() {
 }
 const localTime = t => { const d = new Date(t); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); };
 const whenText = t => new Date(t).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...(new Date(t).getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) });
+const myZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch {} }; // for the end time in link previews
 const typedTime = id => { const t = new Date($(id).value).getTime(); return Number.isNaN(t) ? null : t; };
 // Names I type: players ask to go on the wheel, and the host answers each one.
 let shownAsks = '';
@@ -673,7 +677,7 @@ $('ask').onchange = e => act('/ask-gcash', { on: e.target.checked });
 $('spinLen').oninput = () => { sliding = true; showLen(); };
 $('spinLen').onchange = async () => { const ms = $('spinLen').value * 1000; await act('/spin-time', { ms }); st.spinMs = ms; sliding = false; };
 $('endAt').oninput = () => { endDirty = true; $('saveEnd').disabled = !$('endAt').value; };
-const setEnd = at => post('/ends', { host, at }).then(() => { endDirty = false; fail(); hurry(); }, e => e.locked ? relock() : fail(e));
+const setEnd = at => post('/ends', { host, at, zone: myZone() }).then(() => { endDirty = false; fail(); hurry(); }, e => e.locked ? relock() : fail(e));
 $('endBox').onsubmit = e => { e.preventDefault(); const at = typedTime('endAt'); if (at) setEnd(at); };
 $('noEnd').onclick = () => setEnd(null);
 $('mySpin').onclick = () => { $('mySpin').disabled = true; act('/prize-spin', { id: me.id, gcash: st.needGcash ? $('gcash2').value : undefined }).then(() => render()); };
@@ -763,12 +767,66 @@ function startPage() {
     e.preventDefault();
     $('create').disabled = true;
     try {
-      const d = await post('/create', { password: $('newPw').value, endsAt: typedTime('newEnd') });
+      const d = await post('/create', { password: $('newPw').value, endsAt: typedTime('newEnd'), zone: myZone() });
       keepPass('wheelPass:' + d.game, d.pass);
       store('wheelHost:' + d.game, d.key); store('wheelGames', JSON.stringify([d.game, ...mine].slice(0, 8)));
       location.href = '/g/' + d.game + '#host-' + d.key;
     } catch (e) { fail(e); $('create').disabled = false; }
   };
+  // Scanning a game's QR code. Pictures from the camera are read on this device and never sent anywhere.
+  let camera = null, turn = 0;
+  const stopScan = () => { turn++; camera?.getTracks().forEach(t => t.stop()); camera = $('scanVideo').srcObject = null; if ($('scanBox').open) $('scanBox').close(); };
+  // The reader is only fetched when someone scans.
+  const reader = () => window.jsQR ? Promise.resolve() : new Promise((ok, no) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js'; s.integrity = 'sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx'; s.crossOrigin = 'anonymous';
+    s.nonce = document.querySelector('script[nonce]').nonce; s.onload = ok; s.onerror = () => { s.remove(); no(Error("The scanner didn't load. Check your connection, or type the game code.")); };
+    document.head.append(s);
+  });
+  // Only this site's own game links count, and only the code is used.
+  const scanned = text => { try { const u = new URL(text); return u.host === location.host && (u.pathname.match(/^\/g\/(\w{5})\/?$/) || [])[1]?.toUpperCase(); } catch {} };
+  $('scan').hidden = !navigator.mediaDevices?.getUserMedia;
+  $('scan').onclick = async () => {
+    fail(); $('scanSay').textContent = 'Starting the camera…'; $('scanBox').showModal();
+    const mine = ++turn, v = $('scanVideo');
+    try {
+      const [cam] = await Promise.all([navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } } }).then(c => {
+        if (mine !== turn) c.getTracks().forEach(t => t.stop()); else camera = c; // closed while the phone was asking
+        return c;
+      }), reader()]);
+      if (mine !== turn) return;
+      v.srcObject = cam; await v.play();
+      if (mine !== turn) return;
+      $('scanSay').textContent = "Point the camera at the game's QR code.";
+      const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+      const look = () => {
+        if (mine !== turn) return;
+        const side = Math.min(v.videoWidth, v.videoHeight);
+        if (side) {
+          c.width = c.height = Math.min(600, side); // the square shown on screen
+          g.drawImage(v, (v.videoWidth - side) / 2, (v.videoHeight - side) / 2, side, side, 0, 0, c.width, c.height);
+          const found = jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: 'dontInvert' });
+          const game = found?.data && scanned(found.data);
+          if (game) {
+            stopScan(); $('code').value = game;
+            if ($('who').value.trim()) $('enter').requestSubmit(); else $('who').focus();
+            return;
+          }
+          if (found?.data) $('scanSay').textContent = "That QR code isn't for a game on this site.";
+        }
+        setTimeout(look, 120);
+      };
+      look();
+    } catch (x) {
+      if (mine !== turn) return;
+      stopScan();
+      fail(Error(x.name === 'NotAllowedError' ? "The camera is blocked. Allow it in your browser's settings, or type the game code." : x.name === 'NotFoundError' || x.name === 'OverconstrainedError' ? 'No camera was found. Type the game code instead.' : x.name === 'NotReadableError' ? 'Another app is using the camera. Close it, or type the game code.' : x.message));
+    }
+  };
+  $('scanHide').onclick = stopScan;
+  $('scanBox').onclose = () => $('scanBox').open || stopScan(); // the browser can report this late, after a new scan has begun
+  addEventListener('popstate', stopScan); addEventListener('pagehide', stopScan);
+  document.addEventListener('visibilitychange', () => document.hidden && $('scanBox').open && stopScan());
   $('enter').onsubmit = async e => {
     e.preventDefault();
     const typed = $('code').value.trim(), game = (typed.match(/\/g\/(\w{5})\b/) || typed.match(/^(\w{5})$/) || [])[1]?.toUpperCase(), name = $('who').value.trim();

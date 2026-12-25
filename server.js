@@ -49,6 +49,9 @@ const cleanGcash = v => { const m = /^(?:\+?63|0)?(9\d{9})$/.exec(typeof v === '
 const cleanEnd = v => v === undefined || v === null || v === '' ? null : Number.isFinite(v) && v > Date.now() && v < Date.now() + 366 * 864e5 ? Math.floor(v) : undefined;
 // The host's own spin length in milliseconds, 2 to 30 seconds. null = the usual one.
 const cleanSpin = v => Number.isFinite(v) && v >= 2000 && v <= 30000 ? Math.round(v) : null;
+// The end time in link previews is written in the host's own time zone, always with its name.
+const cleanZone = z => { try { return typeof z === 'string' && z.length <= 64 && new Intl.DateTimeFormat('en-US', { timeZone: z }).resolvedOptions().timeZone || null; } catch { return null; } };
+const endText = (t, zone) => new Intl.DateTimeFormat('en-US', { timeZone: zone || 'Asia/Manila', weekday: 'short', month: 'short', day: 'numeric', year: t - Date.now() > 300 * 864e5 ? 'numeric' : undefined, hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(t).replace(/\u202f/g, ' ');
 const BAD_END = 'Pick an end time from now up to a year ahead.';
 const NEED_GCASH = 'Type your GCash number, like 0917 123 4567.';
 const cleanCode = v => { const c = String(v ?? '').toUpperCase(); return /^[A-Z0-9]{5}$/.test(c) ? c : ''; };
@@ -122,6 +125,7 @@ if (process.env.DB_FILE) {
   if (!db.prepare('PRAGMA table_info(games)').all().some(c => c.name === 'names')) db.exec('ALTER TABLE games ADD COLUMN names TEXT'); // what the host typed
   if (!db.prepare('PRAGMA table_info(games)').all().some(c => c.name === 'by_hand')) db.exec('ALTER TABLE games ADD COLUMN by_hand INTEGER NOT NULL DEFAULT 0');
   if (!db.prepare('PRAGMA table_info(games)').all().some(c => c.name === 'spin_ms')) db.exec('ALTER TABLE games ADD COLUMN spin_ms INTEGER'); // empty = the usual length
+  if (!db.prepare('PRAGMA table_info(games)').all().some(c => c.name === 'ends_tz')) db.exec('ALTER TABLE games ADD COLUMN ends_tz TEXT'); // the host's time zone
   loadNumberKey();
   for (const x of db.prepare("SELECT game, dev, rid, gcash FROM spins WHERE gcash IS NOT NULL AND gcash NOT LIKE 'v1:%'").all()) // saved before numbers were encrypted
     db.prepare('UPDATE spins SET gcash = ? WHERE game = ? AND dev = ?').run(lock(x.game, x), x.game, x.dev);
@@ -129,7 +133,7 @@ if (process.env.DB_FILE) {
 const run = (sql, ...v) => db?.prepare(sql).run(...v);
 
 // ---- one game
-function makeGame(code, pass = null, endsAt = null) { // pass: the host password's hash, or null when the game has none
+function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the host password's hash, or null when the game has none
   const players = new Map(); // secret id -> { pid, name, dev, net, res, seen, live, out, timer }
   const streams = new Map(); // open connections -> { host, p, ip }
   const records = new Map(); // device -> { rid, name, prize, at, dev, net, gcash }: one prize spin each, kept after leaving
@@ -142,15 +146,15 @@ function makeGame(code, pass = null, endsAt = null) { // pass: the host password
 
   const saved = db?.prepare('SELECT * FROM games WHERE code = ?').get(code);
   if (saved) {
-    ({ mode, epoch } = saved); oneEach = !!saved.one_each; sitOut = !!saved.sit_out; askGcash = !!saved.ask_gcash; pass = saved.pass || null; endsAt = saved.ends_at ?? null; prizes = JSON.parse(saved.prizes); byHand = !!saved.by_hand; spinMs = cleanSpin(saved.spin_ms); names = JSON.parse(saved.names || '[]');
+    ({ mode, epoch } = saved); oneEach = !!saved.one_each; sitOut = !!saved.sit_out; askGcash = !!saved.ask_gcash; pass = saved.pass || null; endsAt = saved.ends_at ?? null; zone = saved.ends_tz || null; prizes = JSON.parse(saved.prizes); byHand = !!saved.by_hand; spinMs = cleanSpin(saved.spin_ms); names = JSON.parse(saved.names || '[]');
     for (const q of db.prepare('SELECT rid, name, prize, at, dev, net, gcash FROM spins WHERE game = ? ORDER BY at').all(code)) records.set(q.dev, { ...q, gcash: numberOld(q) ? '' : unlock(code, q) });
     chat = db.prepare('SELECT id, pid, name, host, text, at FROM chat WHERE game = ? ORDER BY at DESC, rowid DESC LIMIT ?').all(code, CHAT_KEEP).reverse().map(q => ({ ...q, host: !!q.host }));
     run('UPDATE games SET used_at = ? WHERE code = ?', usedAt, code);
-  } else run('INSERT INTO games (code, epoch, mode, one_each, sit_out, prizes, created_at, used_at, pass, ends_at) VALUES (?, NULL, ?, 0, 0, ?, ?, ?, ?, ?)', code, mode, JSON.stringify(prizes), usedAt, usedAt, pass, endsAt);
+  } else run('INSERT INTO games (code, epoch, mode, one_each, sit_out, prizes, created_at, used_at, pass, ends_at, ends_tz) VALUES (?, NULL, ?, 0, 0, ?, ?, ?, ?, ?, ?)', code, mode, JSON.stringify(prizes), usedAt, usedAt, pass, endsAt, zone);
 
   const save = () => {
     epoch ||= crypto.randomUUID();
-    run('UPDATE games SET epoch = ?, mode = ?, one_each = ?, sit_out = ?, prizes = ?, used_at = ?, ask_gcash = ?, ends_at = ?, by_hand = ?, names = ?, spin_ms = ? WHERE code = ?', epoch, mode, +oneEach, +sitOut, JSON.stringify(prizes), Date.now(), +askGcash, endsAt, +byHand, JSON.stringify(names), spinMs, code);
+    run('UPDATE games SET epoch = ?, mode = ?, one_each = ?, sit_out = ?, prizes = ?, used_at = ?, ask_gcash = ?, ends_at = ?, by_hand = ?, names = ?, spin_ms = ?, ends_tz = ? WHERE code = ?', epoch, mode, +oneEach, +sitOut, JSON.stringify(prizes), Date.now(), +askGcash, endsAt, +byHand, JSON.stringify(names), spinMs, zone, code);
   };
   function addRecord(x) {
     // Game and device are the primary key, so the database itself refuses a second spin.
@@ -393,7 +397,7 @@ function makeGame(code, pass = null, endsAt = null) { // pass: the host password
     '/ends': (b, res) => {
       const at = cleanEnd(b.at);
       if (at === undefined) return reply(res, BAD_END, 400);
-      endsAt = at; toldOver = false; save(); broadcast(); reply(res);
+      endsAt = at; zone = cleanZone(b.zone); toldOver = false; save(); broadcast(); reply(res);
     },
     '/sitout': (b, res) => { sitOut = !!b.on; if (!sitOut) allBack(); save(); broadcast(); reply(res); },
     '/reset': (b, res) => { allBack(); save(); broadcast(); reply(res); },
@@ -410,6 +414,7 @@ function makeGame(code, pass = null, endsAt = null) { // pass: the host password
     streams, stream,
     // Has this browser typed the password lately? Always true for a game without one.
     unlocked(t) { const [exp, mac] = String(t || '').split('.'); return !pass || (+exp > Date.now() && same(mac, passMac(exp))); },
+    end: () => ({ at: endsAt, zone }),
     newPass() { const exp = Date.now() + PASS_MS; return pass ? `${exp}.${passMac(exp)}` : ''; },
     async checkPassword(pw) { const [salt, hash] = pass.split(':'); return same(await scrypt(pw, salt), hash); },
     handle(route, b, req, res, isHost) {
@@ -436,17 +441,19 @@ function makeGame(code, pass = null, endsAt = null) { // pass: the host password
 // ---- all games
 const games = new Map();
 const stored = code => !!db?.prepare('SELECT 1 FROM games WHERE code = ?').get(code);
+// For link previews: only looks, so opening a link never starts or changes a game.
+const endOf = code => games.get(code)?.end() || db?.prepare('SELECT ends_at at, ends_tz zone FROM games WHERE code = ?').get(code);
 function findGame(code, isHost) {
   if (!code) return null;
   // The host's key proves the game was real, so their page can bring it back after a restart.
   if (!games.has(code) && (stored(code) || isHost)) games.set(code, makeGame(code));
   return games.get(code) || null;
 }
-function newGame(pass, endsAt) {
+function newGame(pass, endsAt, zone) {
   if ((db ? db.prepare('SELECT COUNT(*) c FROM games').get().c : games.size) >= MAX_GAMES) return null;
   let code;
   do code = Array.from({ length: 5 }, () => LETTERS[crypto.randomInt(LETTERS.length)]).join(''); while (games.has(code) || stored(code));
-  games.set(code, makeGame(code, pass, endsAt));
+  games.set(code, makeGame(code, pass, endsAt, zone));
   return code;
 }
 
@@ -481,7 +488,7 @@ function securityHeaders(req, res) {
     // Only scripts carrying this response's nonce run, so injected ones do nothing.
     'Content-Security-Policy': `default-src 'none'; script-src 'self' 'nonce-${nonce}'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
     'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',
-    'Cross-Origin-Opener-Policy': 'same-origin', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()', 'Cache-Control': 'no-store'
+    'Cross-Origin-Opener-Policy': 'same-origin', 'Permissions-Policy': 'camera=(self), microphone=(), geolocation=(), payment=()', 'Cache-Control': 'no-store'
   };
   if (isHttps(req)) h['Strict-Transport-Security'] = 'max-age=2592000';
   for (const k in h) res.setHeader(k, h[k]);
@@ -515,9 +522,11 @@ async function handle(req, res) {
     const home = route === '/';
     if (!home) res.setHeader('X-Robots-Tag', 'noindex');  // keep games out of search results
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    const title = home ? 'Names on Wheel' : `Join wheel game ${route.slice(3).toUpperCase()}`;
-    const fill = { site, body: home ? 'home' : '', path: route, title, tab: home ? 'Names on Wheel: free live wheel of names spinner' : 'Names on Wheel', seo: home ? seoTags(site) : '' };
-    return res.end(PAGE.replace(/\{\{(site|path|title|tab|seo|body)\}\}/g, (_, k) => fill[k]).replaceAll('<script', `<script nonce="${nonce}"`));
+    const code = home ? null : route.slice(3).toUpperCase(), end = code && allow('end:' + ip, 300, 5) ? endOf(code) : null, done = !!end?.at && end.at <= Date.now(), when = end?.at ? endText(end.at, end.zone) : '';
+    const title = home ? 'Names on Wheel' : done ? `Wheel game ${code} has ended` : `Join wheel game ${code}${when && ` (ends ${when})`}`;
+    const about = done ? `This game ended ${when}.` : `${when && `Ends ${when}. `}Join with your name and watch the wheel spin live, with prizes, chat and reactions.`;
+    const fill = { site, body: home ? 'home' : '', path: route, title, about, tab: home ? 'Names on Wheel: free live wheel of names spinner' : 'Names on Wheel', seo: home ? seoTags(site) : '' };
+    return res.end(PAGE.replace(/\{\{(site|path|title|about|tab|seo|body)\}\}/g, (_, k) => fill[k]).replaceAll('<script', `<script nonce="${nonce}"`));
   }
   if (reading && Object.hasOwn(PICTURES, route)) {
     const { type, data } = PICTURES[route];
@@ -548,7 +557,7 @@ async function handle(req, res) {
     if (pw && !db) return json(res, 400, { error: 'Passwords need a database on this server.' }); // without one a restart would forget it
     const endsAt = cleanEnd(b.endsAt);
     if (endsAt === undefined) return json(res, 400, { error: BAD_END });
-    const code = newGame(pw ? await hashPassword(pw) : null, endsAt);
+    const code = newGame(pw ? await hashPassword(pw) : null, endsAt, cleanZone(b.zone));
     return code ? json(res, 200, { game: code, key: keyOf(code), pass: games.get(code).newPass() }) : json(res, 503, { error: 'No room for more games right now.' });
   }
   if (route === '/join' && !allow('join:' + ip, 120, 2)) return json(res, 429, { error: 'Too many people joining at once. Try again in a moment.' });
