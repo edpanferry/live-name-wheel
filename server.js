@@ -55,6 +55,7 @@ const endText = (t, zone) => new Intl.DateTimeFormat('en-US', { timeZone: zone |
 const cleanLimit = v => v === null || v === undefined || v === '' ? null : Number.isInteger(v) && v >= 1 && v <= 1e6 ? v : undefined; // the host's own limit of people; without one there's no maximum
 const cleanTurns = v => Number.isInteger(v) && v >= 1 && v <= 999 ? v : null; // prize spins per player
 const BAD_END = 'Pick an end time from now up to a year ahead.';
+const TAKEN = 'This GCash number is already used in this game. Type your own number, or ask the host.';
 const NEED_GCASH = 'Type your GCash number, like 0917 123 4567.';
 const cleanCode = v => { const c = String(v ?? '').toUpperCase(); return /^[A-Z0-9]{5}$/.test(c) ? c : ''; };
 const send = (res, event, data) => {
@@ -329,13 +330,22 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
       return typed ? { name: winner.name, pid: winner.dev && active().find(p => p.dev === winner.dev)?.pid } : { name: winner.name, pid: winner.pid, left: !active().includes(winner) };
     });
   }
+  // One number, one device per game. A device that already spun with a number keeps it.
+  const taken = (number, dev) => !(byDev.get(dev) || []).some(x => x.gcash === number)
+    && [...records.values(), ...players.values()].some(x => x.gcash === number && x.dev !== dev);
   function spinPrize(p, number) {
     const left = prizesLeft();
     if (over()) return OVER;
     if (mode !== 'prizes') return 'Prizes are not on the wheel right now.';
     if (!p?.live) return 'Join first, then spin.';
     if (!turnsLeft(p.dev)) return spinsEach === 1 ? 'This device has already had its spin.' : 'This device has used all its spins.';
-    if (askGcash && !(p.gcash ||= cleanGcash(number))) return NEED_GCASH; // the host changed the mode after they joined
+    if (askGcash && !p.gcash) { // the host changed the mode after they joined
+      const typed = cleanGcash(number);
+      if (!typed) return NEED_GCASH;
+      if (!allow('number:' + p.dev, 10, 1 / 10)) return 'Too many tries. Wait a minute, then try again.';
+      if (taken(typed, p.dev)) return TAKEN;
+      p.gcash = typed;
+    }
     if (spin) return 'Wait for this spin to finish.';
     if (!left.length) return 'All the prizes are gone.';
     if (!db && !hostOpen()) return 'The host needs to have their page open.';
@@ -378,8 +388,12 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
     for (let i = 2; used.has(name.toLowerCase()); i++) name = `${base} ${i}`;
     const known = [readToken(cookies(req).dev), readToken(b.dev)].filter(Boolean);
     const dev = known.find(d => byDev.has(d)) || known[0] || crypto.randomUUID(), token = `${dev}.${sign('dev:' + dev)}`;
-    const ask = askGcash && mode === 'prizes', gcash = ask ? cleanGcash(b.gcash) : ''; // only asked for when there is something to send
+    const ask = askGcash && mode === 'prizes'; let gcash = ask ? cleanGcash(b.gcash) : ''; // only asked for when there is something to send
     if (ask && !gcash && turnsLeft(dev)) return json(res, 400, { error: NEED_GCASH });
+    if (gcash && taken(gcash, dev)) {
+      if (turnsLeft(dev)) return json(res, 409, { error: TAKEN });
+      gcash = ''; // nothing left to spin for, so they can still watch
+    }
     const id = crypto.randomUUID(), pid = crypto.randomBytes(4).toString('hex');
     // Goes on the wheel once the page's live updates start.
     players.set(id, { pid, name, dev, gcash, ask: b.ask === true && asking() && !names.some(x => x.dev === dev) && allow('ask:' + code + dev, 3, 1 / 60) ? 'waiting' : null, net: networkOf(req), live: false, out: false, seen: Date.now(), timer: setTimeout(() => drop(id), 10000) });
