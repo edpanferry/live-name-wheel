@@ -34,7 +34,7 @@ canvas{display:block;width:100%;aspect-ratio:1}
 #banner.win{color:#fff;background:var(--red);border-radius:14px;padding:10px 18px;animation:pop .35s}
 @keyframes pop{from{transform:scale(.7)}60%{transform:scale(1.06)}}
 aside{display:grid;gap:20px}form{display:flex;gap:8px;flex-wrap:wrap}
-input[type=text],input[type=tel],input[type=password],input[type=datetime-local],#limit{flex:1 1 160px;font:inherit;min-height:48px;padding:0 14px;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink)}
+input[type=text],input[type=tel],input[type=password],input[type=datetime-local],#limit,#each{flex:1 1 160px;font:inherit;min-height:48px;padding:0 14px;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink)}
 button{font:800 16px Nunito,system-ui,sans-serif;min-height:48px;padding:0 18px;border:3px solid var(--ink);border-radius:12px;background:var(--card);color:var(--ink);cursor:pointer}
 button.main{background:var(--ink);color:#fff}#spin{width:100%;min-height:68px;font-size:30px;background:var(--red);color:#fff}
 button:disabled{opacity:.45;cursor:not-allowed}:focus-visible{outline:4px solid #1c4ed8;outline-offset:2px}
@@ -117,6 +117,9 @@ ul.short{max-height:none}li.foldBox{padding:0;background:none}li .fold{min-heigh
 #endAsk{border:3px solid var(--ink);border-radius:20px;padding:20px;background:var(--card);color:var(--ink);width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto}#endAsk::backdrop{background:#23123acc}#endForm{display:grid;gap:16px}#endForm h2,#endForm p{margin:0}#endForm label{display:grid;gap:6px;font-weight:800}#endForm input{flex:none;width:100%}#endErr{color:#9c0d18;font-weight:800}#endForm .row button{flex:1 1 150px}
 #endedBox{display:grid;gap:12px;outline:0}#endedBox p{margin:0}#endedBox a{color:inherit;font-weight:800}#endedBox[hidden],#endPwBox[hidden]{display:none!important}
 body.ended aside>:not(h1):not(#endedBox),body.ended #react,body.ended #chat,body.ended #qrBtn,body.ended #bigSpin{display:none!important}
+#eachBox{flex-wrap:nowrap}#eachBox[hidden]{display:none}#eachBox label{font-weight:800}#eachBox div{display:flex;gap:6px}#eachBox button{width:44px;padding:0;font-size:22px}#each{width:68px;flex:none;padding:0 4px;text-align:center;font-weight:800;appearance:textfield;-moz-appearance:textfield}#each::-webkit-inner-spin-button{display:none}
+#pickBar{display:grid;gap:12px;padding:14px;border:3px solid var(--ink);border-radius:14px;background:var(--card)}#pickBar[hidden]{display:none}#pickBar .row{justify-content:flex-start}#pickPrizes{display:flex;flex-wrap:wrap;gap:8px;max-height:150px;overflow:auto;scrollbar-width:thin}#pickPrizes button{min-height:40px;padding:0 14px;border-radius:999px;font-size:15px;background:#fff;max-width:100%;overflow-wrap:anywhere}#pickPrizes button[aria-pressed=true]{background:var(--ink);color:#fff}#pickGo{background:var(--ink);color:#fff}
+#results li.can{cursor:pointer;justify-content:flex-start}#results li.can>div{flex:1}#results li input{width:24px;height:24px;margin:0;flex:none;accent-color:var(--ink);cursor:pointer}
 #limitBox{display:grid;gap:10px}#limitBox .row{justify-content:flex-start}#limit{width:100%;flex:none}
 /* spacing */
 .pane{gap:20px}#host fieldset{gap:8px}#make,#enter{gap:12px}#make h2+p{margin-bottom:4px}#make .when{margin-top:6px}#make .go,#enter .main{margin-top:8px}#home{gap:24px}
@@ -179,6 +182,7 @@ body.ended aside>:not(h1):not(#endedBox),body.ended #react,body.ended #chat,body
     <fieldset id="source" hidden><legend>Whose names?</legend><label><input type="radio" name="source" id="sLive" value="live">People who join</label><label><input type="radio" name="source" id="sHand" value="hand">Names I type</label></fieldset>
     <form id="nameBox" hidden><label for="names">Names, one on each line</label><textarea id="names" rows="8" spellcheck="false" autocomplete="off" placeholder="Ana&#10;Ben&#10;Carlo"></textarea>
       <div class="row"><button id="saveNames">Save names</button><span id="nCount"></span></div></form>
+    <div id="eachBox" class="row" hidden><label for="each">Spins per player</label><div><button type="button" id="eachLess" aria-label="One spin fewer">−</button><input type="number" id="each" min="1" max="999" step="1" inputmode="numeric"><button type="button" id="eachMore" aria-label="One spin more">+</button></div></div>
     <form id="prizeBox" hidden><h3>Prizes, and how many times each is on the wheel</h3><div id="rows"></div>
       <div class="row"><button type="button" id="addPrize">Add a prize</button><span id="slices"></span></div>
       <label class="check"><input type="checkbox" id="oneEach"> Each win takes one copy off the wheel</label>
@@ -202,7 +206,7 @@ body.ended aside>:not(h1):not(#endedBox),body.ended #react,body.ended #chat,body
     <form id="say"><input type="text" id="msg" maxlength="300" placeholder="Message" aria-label="Message" autocomplete="off"><button class="main" id="sendMsg">Send</button></form></div>
     <div id="pops" role="status"></div>
     <button id="chatTab" class="main" aria-expanded="false" aria-controls="chatBox">Chat<span id="unread" hidden></span></button></div>
-  <div id="results" class="pane" hidden><h2 id="rCount"></h2><p id="rNone">Each prize shows up here after its spin.</p><ul id="rList"></ul><div class="row" id="rTools" hidden><button id="csv">Download results</button><button id="clear">Start a new round</button></div></div>
+  <div id="results" class="pane" hidden><h2 id="rCount"></h2><p id="rNone">Each prize shows up here after its spin.</p><div id="pickBox" hidden><button type="button" id="pickOn">Allow several again</button><div id="pickBar" hidden><p>Tick people below, or tap a prize to pick everyone who got it. Their results are removed, so they can spin again.</p><div id="pickPrizes" role="group" aria-label="Pick by prize"></div><div class="row"><button type="button" id="pickGo"></button><button type="button" id="pickOff">Cancel</button></div></div></div><ul id="rList"></ul><div class="row" id="rTools" hidden><button id="csv">Download results</button><button id="clear">Start a new round</button></div></div>
 </aside>
 </main>
 <script src="/rate.js?v=2" defer></script>
@@ -210,7 +214,7 @@ body.ended aside>:not(h1):not(#endedBox),body.ended #react,body.ended #chat,body
 <dl>
 <div><dt>What is Names on Wheel?</dt><dd>It’s a free wheel of names that a whole group shares live. Everyone who joins appears on the wheel, and everyone watches the same spin on their own screen.</dd></div>
 <div><dt>How do I start a game?</dt><dd>Click Create game, then share the link or QR code. You’re the host, so you control the spin. Players only type a name.</dd></div>
-<div><dt>Can I put prizes on the wheel?</dt><dd>Yes. Switch the wheel to prizes, type each prize and choose how many times it appears. Each device gets one spin, and the result stays recorded even if the player leaves.</dd></div>
+<div><dt>Can I put prizes on the wheel?</dt><dd>Yes. Switch the wheel to prizes, type each prize and choose how many times it appears. Each device gets one spin, or more if the host allows it, and every result stays recorded even if the player leaves.</dd></div>
 <div><dt>How many people can play?</dt><dd>There’s no maximum number of players, unless the host sets a limit. You can also type thousands of names or prizes.</dd></div>
 <div><dt>Is it free? Do I need an account?</dt><dd>It’s free, and nobody needs an account or a download. It works in the browser on phones and computers.</dd></div>
 <div><dt>What happens when someone leaves?</dt><dd>Their name drops off the players’ wheel automatically, so you only pick from people who are still there.</dd></div>
@@ -387,7 +391,7 @@ function showFull() {
   document.body.classList.toggle('full', full); document.body.classList.toggle('spinner', full && (!!turn || st.mode === 'prizes' && !!me)); // keeps the wheel's size when a prize spin starts
 }
 // A prize spin that still needs a GCash number is done from the normal page.
-const prizeTurn = () => st.mode === 'prizes' && !!me && !st.mine && !st.needGcash;
+const prizeTurn = () => st.mode === 'prizes' && !!me && st.left > 0 && !st.needGcash;
 function setFull(on) {
   if (full === on) return;
   full = on; showFull();
@@ -420,7 +424,7 @@ let sliding = false;
 const showLen = () => { const t = `${+$('spinLen').value} seconds`; $('spinOut').textContent = t; $('spinLen').setAttribute('aria-valuetext', t); };
 const MAX_LIST = 190000; // characters in one list, thousands of names
 const listSize = a => a.reduce((t, x) => t + (x.n || 1) * (JSON.stringify(x.name).length + 1), 0), TOO_LONG = 'Too long to save. Make the list shorter.';
-let limitDirty = false, endDirty = false, namesDirty = false, shownNames = '';
+let eachTimer = 0, limitDirty = false, endDirty = false, namesDirty = false, shownNames = '';
 const typedNames = () => $('names').value.split('\n').map(x => x.trim()).filter(Boolean);
 function countNames() {
   const all = typedNames(), long = listSize(all.map(name => ({ name }))) > MAX_LIST;
@@ -485,6 +489,27 @@ function fillList(id, all, extra, item) {
   li.append(b); open ? ul.prepend(li) : ul.append(li);
   if (focused) b.focus({ preventScroll: true });
 }
+// Results the host has picked to allow again, or null when not picking.
+let picked = null, pickSure = 0;
+function showPicks(full) {
+  $('pickBox').hidden = !st.host || full.length < 2 && !picked; $('pickOn').hidden = !!picked; $('pickBar').hidden = !picked;
+  if (!picked) return;
+  const by = new Map(); for (const x of full) by.has(x.prize) ? by.get(x.prize).push(x.rid) : by.set(x.prize, [x.rid]);
+  const key = JSON.stringify([...by].map(([p, r]) => [p, r.length]));
+  if ($('pickPrizes').dataset.key !== key) {
+    $('pickPrizes').dataset.key = key;
+    $('pickPrizes').replaceChildren(...[...by].map(([p, r]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = `${p} (${r.length})`; b.dataset.prize = p; return b; }));
+  }
+  for (const b of $('pickPrizes').children) {
+    const rids = by.get(b.dataset.prize), all = rids.every(r => picked.has(r));
+    b.setAttribute('aria-pressed', all);
+    b.onclick = () => { for (const r of rids) all ? picked.delete(r) : picked.add(r); render(); };
+  }
+  const n = picked.size;
+  if (pickSure && pickSure.n !== n) { clearTimeout(pickSure.t); pickSure = 0; }
+  $('pickGo').textContent = pickSure ? `Remove ${n} ${n === 1 ? 'result' : 'results'}?` : n ? `Allow ${n} again` : 'Allow again';
+  $('pickGo').disabled = !n || !!st.spin;
+}
 function render() {
   if (dead) return;
   showTabs();
@@ -497,7 +522,7 @@ function render() {
   }
   b.className = !st.spin && w ? 'win' : '';
   b.textContent = st.over && !st.spin && !w ? 'This game has ended' : st.spin ? (st.spin.by ? `${st.spin.by} is spinning…` : 'Spinning…')
-    : prize ? (w ? `${w.name} got: ${w.prize}` : st.prizes.length ? 'One spin each' : 'All the prizes are gone') : w ? (w.left ? `${w.name} won, but left. Spin again!` : me && w.pid === me.pid ? `You win, ${w.name}!` : `${w.name} wins!`)
+    : prize ? (w ? `${w.name} got: ${w.prize}` : st.prizes.length ? (st.spinsEach > 1 ? `${st.spinsEach} spins each` : 'One spin each') : 'All the prizes are gone') : w ? (w.left ? `${w.name} won, but left. Spin again!` : me && w.pid === me.pid ? `You win, ${w.name}!` : `${w.name} wins!`)
     : on.length > 1 ? 'Ready to spin' : hand ? 'Waiting for names' : 'Waiting for players';
   $('wheelNames').hidden = !hand; $('people').hidden = hand && !live.length;
   $('wCount').textContent = st.names?.length ? `${on.length} ${on.length === 1 ? 'name' : 'names'} on the wheel` : 'No names on the wheel yet';
@@ -519,6 +544,8 @@ function render() {
   if (!sliding) $('spinLen').value = (st.spinMs || 6500) / 1000;
   showLen();
   if (!endDirty) $('endAt').value = st.endsAt ? localTime(st.endsAt) : '';
+  $('eachBox').hidden = !prize; if (!eachTimer && document.activeElement !== $('each')) $('each').value = st.spinsEach || 1;
+  $('eachLess').disabled = +$('each').value < 2;
   if (!limitDirty) $('limit').value = st.limit || '';
   $('noLimit').hidden = !st.limit; $('saveLimit').disabled = !limitDirty || !$('limit').value;
   $('noEnd').hidden = !st.endsAt; $('saveEnd').disabled = !endDirty || !$('endAt').value;
@@ -529,12 +556,16 @@ function render() {
   showAsks(hand);
   $('gField').hidden = !prize || !st.askGcash; $('askRow').hidden = !prize; $('ask').checked = !!st.askGcash; $('gBox').hidden = !st.needGcash;
   // Prize mode: my turn, and everyone's results.
-  const done = st.records.filter(x => x.rid !== st.spin?.rid), mine = st.mine, busy = mine && mine.rid === st.spin?.rid;
-  $('turn').hidden = !prize || !me; $('mySpin').hidden = !!mine;
+  const done = st.records.filter(x => x.rid !== st.spin?.rid), mine = st.mine, left = st.left, each = st.spinsEach, busy = mine && mine.rid === st.spin?.rid;
+  $('turn').hidden = !prize || !me; $('mySpin').hidden = !left;
   $('mySpin').disabled = !!st.over || !!st.spin || !st.hostHere || !st.prizes.length;
-  $('turnNote').textContent = busy ? 'Good luck!' : mine ? `This device has had its spin. ${mine.name} got: ${mine.prize}` : st.over ? 'This game has ended.' : !st.prizes.length ? 'All the prizes are gone.' : !st.hostHere ? 'You can spin once the host has their page open.' : st.spin ? 'You can go after this spin.' : 'You get one spin.';
+  $('turnNote').textContent = busy ? 'Good luck!' : !left ? (each > 1 ? `This device has used its ${each} spins. The last prize was: ${mine?.prize}` : `This device has had its spin. ${mine?.name} got: ${mine?.prize}`) : st.over ? 'This game has ended.' : !st.prizes.length ? 'All the prizes are gone.' : !st.hostHere ? 'You can spin once the host has their page open.' : st.spin ? 'You can go after this spin.' : mine ? `You got: ${mine.prize}. ${left} ${left === 1 ? 'spin' : 'spins'} left.` : each > 1 ? `You get ${each} spins.` : 'You get one spin.';
   $('rNone').hidden = st.spins > (st.spin?.rid ? 1 : 0); $('rCount').textContent = `Results: ${st.spins - (st.spin?.rid ? 1 : 0)}`;
   const all = st.host?.records || [], full = st.host ? all.filter(x => x.rid !== st.spin?.rid) : done;
+  const ticked = document.activeElement?.dataset?.rid; // the list is drawn again below, so remember where the keyboard was
+  if (!st.host) picked = null;
+  if (picked) { const here = new Set(full.map(x => x.rid)); for (const r of picked) if (!here.has(r)) picked.delete(r); if (!full.length) picked = null; }
+  showPicks(full);
   $('rList').replaceChildren(...full.slice().reverse().map(x => {
     const li = document.createElement('li'), t = document.createElement('div'), n = document.createElement('b');
     n.textContent = x.name; t.append(n, ' got: ' + x.prize);
@@ -549,10 +580,15 @@ function render() {
     const twin = st.host && all.find(y => y !== x && y.net === x.net && y.at < x.at);
     if (twin) { const m = document.createElement('small'); m.textContent = `Same network and browser type as ${twin.name}`; t.append(m); }
     li.append(t);
-    if (st.host) { const u = document.createElement('button'); u.textContent = 'Allow again'; u.ariaLabel = `Let ${x.name} spin again and remove this result`; u.onclick = () => act('/respin', { rid: x.rid }); li.append(u); }
+    if (picked) {
+      const c = document.createElement('input'); c.type = 'checkbox'; c.checked = picked.has(x.rid); c.dataset.rid = x.rid; c.ariaLabel = `${x.name}, ${x.prize}`;
+      c.onchange = () => { c.checked ? picked.add(x.rid) : picked.delete(x.rid); showPicks(full); };
+      li.className = 'can'; li.prepend(c); li.onclick = e => { if (!e.target.closest('button,input')) c.click(); };
+    } else if (st.host) { const u = document.createElement('button'); u.textContent = 'Allow again'; u.ariaLabel = `Let ${x.name} spin again and remove this result`; u.onclick = () => act('/respin', { rid: x.rid }); li.append(u); }
     return li;
   }));
-  $('rTools').hidden = !st.host || !full.length;
+  if (ticked) $('rList').querySelector(`[data-rid="${CSS.escape(ticked)}"]`)?.focus({ preventScroll: true });
+  $('rTools').hidden = !st.host || !full.length || !!picked;
   $('spin').hidden = $('sitRow').hidden = prize || !hosting; $('prizeBox').hidden = !prize;
   $(prize ? 'mPrizes' : 'mPlayers').checked = true; $('modes').disabled = !!st.spin;
   if (st.host && !dirty) {
@@ -789,6 +825,16 @@ $('endForm').onsubmit = async e => {
   catch (x) { x.locked ? relock() : endFail(x); if (!$('endPwBox').hidden) $('endPw').select(); }
   finally { $('endYes').disabled = false; }
 };
+// Saved by itself a moment after the last tap.
+const setEach = (v, wait = 400) => {
+  $('each').value = Math.min(999, Math.max(1, Math.floor(+v) || 1)); $('eachLess').disabled = +$('each').value < 2;
+  clearTimeout(eachTimer);
+  eachTimer = setTimeout(async () => { const n = +$('each').value; await act('/spins-each', { n }); if (n === +$('each').value) eachTimer = 0; }, wait);
+};
+$('eachLess').onclick = () => setEach(+$('each').value - 1);
+$('eachMore').onclick = () => setEach(+$('each').value + 1);
+$('each').onfocus = () => $('each').select();
+$('each').onchange = () => setEach($('each').value, 0);
 $('limit').oninput = () => { limitDirty = true; $('saveLimit').disabled = !$('limit').value; };
 const setLimit = max => post('/limit', { host, max }).then(() => { limitDirty = false; fail(); hurry(); }, e => e.locked ? relock() : fail(e));
 $('limitBox').onsubmit = e => { e.preventDefault(); if ($('limit').value) setLimit(+$('limit').value); };
@@ -812,6 +858,13 @@ $('prizeBox').onsubmit = async e => {
   try { await post('/prizes', { host, prizes: rowData().flatMap(x => Array(x.n).fill(x.name)), oneEach: $('oneEach').checked }); dirty = false; fail(); render(); hurry(); } catch (x) { fail(x); }
 };
 let sure;
+$('pickOn').onclick = () => { picked = new Set(); render(); $('pickPrizes').firstChild?.focus(); };
+$('pickOff').onclick = () => { picked = null; render(); $('pickOn').focus(); };
+$('pickGo').onclick = async () => {
+  if (!pickSure) { pickSure = { n: picked.size, t: setTimeout(() => { pickSure = 0; render(); }, 4000) }; return render(); }
+  clearTimeout(pickSure.t); pickSure = 0; $('pickGo').disabled = true;
+  try { await post('/respin', { host, rids: [...picked] }); picked = null; fail(); render(); hurry(); } catch (x) { x.locked ? relock() : fail(x); render(); }
+};
 $('clear').onclick = () => {
   if (!sure) { $('clear').textContent = 'Erase all results?'; sure = setTimeout(() => { sure = 0; $('clear').textContent = 'Start a new round'; }, 4000); return; }
   clearTimeout(sure); sure = 0; $('clear').textContent = 'Start a new round'; act('/clear');
