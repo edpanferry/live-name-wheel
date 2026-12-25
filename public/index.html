@@ -118,7 +118,7 @@ ul.short{max-height:none}li.foldBox{padding:0;background:none}li .fold{min-heigh
 #endedBox{display:grid;gap:12px;outline:0}#endedBox p{margin:0}#endedBox a{color:inherit;font-weight:800}#endedBox[hidden],#endPwBox[hidden]{display:none!important}
 body.ended aside>:not(h1):not(#endedBox),body.ended #react,body.ended #chat,body.ended #qrBtn,body.ended #bigRow{display:none!important}
 #eachBox{flex-wrap:nowrap}#eachBox[hidden]{display:none}#eachBox label{font-weight:800}#eachBox div{display:flex;gap:6px}#eachBox button{width:44px;padding:0;font-size:22px}#each{width:68px;flex:none;padding:0 4px;text-align:center;font-weight:800;appearance:textfield;-moz-appearance:textfield}#each::-webkit-inner-spin-button{display:none}
-#pickBar{display:grid;gap:12px;padding:14px;border:3px solid var(--ink);border-radius:14px;background:var(--card)}#pickBar[hidden]{display:none}#pickBar .row{justify-content:flex-start}#turnNote{margin-top:10px}.chips{display:flex;flex-wrap:wrap;gap:8px;max-height:150px;overflow:auto;scrollbar-width:thin}.chips button{min-height:40px;padding:0 14px;border-radius:999px;font-size:15px;background:#fff;max-width:100%;overflow-wrap:anywhere}#againBox summary{min-height:44px;display:flex;align-items:center;gap:12px;font-weight:800;cursor:pointer;list-style:none}#againBox summary::-webkit-details-marker{display:none}#againBox summary::after{content:'';width:9px;height:9px;margin-bottom:4px;border:solid var(--ink);border-width:0 3px 3px 0;transform:rotate(45deg)}#againBox[open] summary::after{transform:rotate(225deg);margin-bottom:-4px}#againBox p{margin:0 0 12px}.chips button[aria-pressed=true]{background:var(--ink);color:#fff}#pickGo{background:var(--ink);color:#fff}
+#pickBar{display:grid;gap:12px;padding:14px;border:3px solid var(--ink);border-radius:14px;background:var(--card)}#pickBar[hidden]{display:none}#pickBar .row{justify-content:flex-start}#turnNote{margin-top:10px}.chips{display:flex;flex-wrap:wrap;gap:8px;max-height:150px;overflow:auto;scrollbar-width:thin}.chips button{min-height:40px;padding:0 14px;border-radius:999px;font-size:15px;background:#fff;max-width:100%;overflow-wrap:anywhere}.fold summary{min-height:44px;display:flex;align-items:center;gap:12px;font-weight:800;cursor:pointer;list-style:none}.fold summary::-webkit-details-marker{display:none}.fold summary::after{content:'';width:9px;height:9px;margin-bottom:4px;border:solid var(--ink);border-width:0 3px 3px 0;transform:rotate(45deg)}.fold[open] summary::after{transform:rotate(225deg);margin-bottom:-4px}.fold p{margin:0 0 12px}#confetti{position:fixed;inset:0;width:100%;height:100%;z-index:50;pointer-events:none}.chips button[aria-pressed=true]{background:var(--ink);color:#fff}#pickGo{background:var(--ink);color:#fff}
 #results li.can{cursor:pointer;justify-content:flex-start}#results li.can>div{flex:1}#results li input{width:24px;height:24px;margin:0;flex:none;accent-color:var(--ink);cursor:pointer}
 #limitBox{display:grid;gap:10px}#limitBox .row{justify-content:flex-start}#limit{width:100%;flex:none}
 /* spacing */
@@ -187,7 +187,8 @@ body.ended aside>:not(h1):not(#endedBox),body.ended #react,body.ended #chat,body
     <form id="prizeBox" hidden><h3>Prizes, and how many times each is on the wheel</h3><div id="rows"></div>
       <div class="row"><button type="button" id="addPrize">Add a prize</button><span id="slices"></span></div>
       <label class="check"><input type="checkbox" id="oneEach"> Each win takes one copy off the wheel</label>
-      <details id="againBox"><summary>Spin again prizes</summary><p>Tap a prize to turn this on. Whoever lands on it gets another spin, and it doesn’t use up one of theirs.</p><div id="againList" class="chips" role="group" aria-label="Prizes that give another spin"></div></details>
+      <details id="grandBox" class="fold"><summary>Grand prize</summary><p>Tap your number 1 prize. When someone lands on it, confetti pops on every screen.</p><div id="grandList" class="chips" role="group" aria-label="Grand prize"></div></details>
+      <details id="againBox" class="fold"><summary>Spin again prizes</summary><p>Tap a prize to turn this on. Whoever lands on it gets another spin, and it doesn’t use up one of theirs.</p><div id="againList" class="chips" role="group" aria-label="Prizes that give another spin"></div></details>
       <button id="savePrizes">Save prizes</button></form>
     <details id="more"><summary>More options</summary><div>
     <div id="spinBox"><div class="row"><label for="spinLen">Spin length</label><output id="spinOut" for="spinLen"></output></div><input type="range" id="spinLen" min="2" max="30" step="0.5"></div>
@@ -216,7 +217,7 @@ body.ended aside>:not(h1):not(#endedBox),body.ended #react,body.ended #chat,body
 <dl>
 <div><dt>What is Names on Wheel?</dt><dd>It’s a free wheel of names that a whole group shares live. Everyone who joins appears on the wheel, and everyone watches the same spin on their own screen.</dd></div>
 <div><dt>How do I start a game?</dt><dd>Click Create game, then share the link or QR code. You’re the host, so you control the spin. Players only type a name.</dd></div>
-<div><dt>Can I put prizes on the wheel?</dt><dd>Yes. Switch the wheel to prizes, type each prize and choose how many times it appears. Each device gets one spin, or more if the host allows it. The host can also mark prizes that give another spin, or let players keep only one prize: keep it, or give it up and spin again. Every result stays recorded even if the player leaves.</dd></div>
+<div><dt>Can I put prizes on the wheel?</dt><dd>Yes. Switch the wheel to prizes, type each prize and choose how many times it appears. Each device gets one spin, or more if the host allows it. The host can pick a grand prize that sets off confetti, mark prizes that give another spin, or let players keep only one prize: keep it, or give it up and spin again. Every result stays recorded even if the player leaves.</dd></div>
 <div><dt>How many people can play?</dt><dd>There’s no maximum number of players, unless the host sets a limit. You can also type thousands of names or prizes.</dd></div>
 <div><dt>Is it free? Do I need an account?</dt><dd>It’s free, and nobody needs an account or a download. It works in the browser on phones and computers.</dd></div>
 <div><dt>What happens when someone leaves?</dt><dd>Their name drops off the players’ wheel automatically, so you only pick from people who are still there.</dd></div>
@@ -385,6 +386,29 @@ $('tabs').onkeydown = e => {
   if (n === undefined) return;
   e.preventDefault(); openTab(list.at(n % list.length)); $('t-' + tab).focus();
 };
+// Paper falls over the whole page for a few seconds, for the grand prize. Skipped for anyone who asked their device for less motion.
+function confetti() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden) return;
+  document.getElementById('confetti')?.remove();
+  const c = document.createElement('canvas'), g = c.getContext('2d'), W = innerWidth, H = innerHeight, k = Math.min(2, devicePixelRatio || 1), colors = ['#e8303a', '#1c4ed8', '#0b8a83', '#ff8fb8', '#fff6da', '#23123a'];
+  c.id = 'confetti'; c.ariaHidden = 'true'; c.width = W * k; c.height = H * k; document.body.append(c); g.scale(k, k);
+  // Two bursts from the bottom corners, then a light fall from the top.
+  const speed = Math.sqrt(H) * 46, bits = Array.from({ length: Math.min(260, 120 + W / 8 | 0) }, (_, i) => {
+    const side = i % 3, a = side === 2 ? 0 : (.12 + Math.random() * .3) * Math.PI, v = speed * (.55 + Math.random() * .5);
+    return { x: side === 2 ? Math.random() * W : side ? W : 0, y: side === 2 ? -20 - Math.random() * H * .6 : H, vx: side === 2 ? (Math.random() - .5) * 60 : (side ? -1 : 1) * Math.cos(a) * v * Math.min(1, W / 900 + .25), vy: side === 2 ? 120 : -Math.sin(a) * v - speed * .25, s: 7 + Math.random() * 7, r: Math.random() * TAU, t: 4 + Math.random() * 8, c: colors[i % colors.length] };
+  });
+  let was = performance.now(); const start = was;
+  requestAnimationFrame(function step(now) {
+    const dt = Math.min(.05, Math.max(0, now - was) / 1000), age = now - start; was = now;
+    if (age > 5000 || !c.isConnected) return c.remove();
+    g.clearRect(0, 0, W, H); g.globalAlpha = Math.min(1, (5000 - age) / 900);
+    for (const b of bits) {
+      b.vy = Math.min(b.vy + 900 * dt, 260); b.vx *= 1 - 1.1 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.r += b.t * dt;
+      g.save(); g.translate(b.x, b.y); g.rotate(b.r * .4); g.scale(1, Math.cos(b.r)); g.fillStyle = b.c; g.fillRect(-b.s / 2, -b.s / 3, b.s, b.s * .66); g.restore();
+    }
+    requestAnimationFrame(step);
+  });
+}
 // Full screen: the wheel covers the page, and the whole browser window too where the device allows it.
 let full = false;
 function showFull() {
@@ -521,13 +545,13 @@ function render() {
   const prize = st.mode === 'prizes', live = st.players, hand = !prize && !!st.byHand, on = entries().filter(p => !p.out), b = $('banner'), w = st.lastWinner;
   if (st.spin) { if (spinning?.id !== st.spin.id) animate(st.spin); }
   else {
-    if (spinning) { cancelAnimationFrame(raf); rot = -Math.PI / 2 - (spinning.index + spinning.jitter) * TAU / spinning.names.length; landed = spinning.names; spinning = null; setTimeout(() => window.askRating?.(quiet), 4000); }
+    if (spinning) { cancelAnimationFrame(raf); rot = -Math.PI / 2 - (spinning.index + spinning.jitter) * TAU / spinning.names.length; landed = spinning.names; spinning = null; if (w?.grand) confetti(); setTimeout(() => window.askRating?.(quiet), 4000); }
     if (!st.lastWinner || !prize) landed = null;
     draw();
   }
   b.className = !st.spin && w ? 'win' : '';
   b.textContent = st.over && !st.spin && !w ? 'This game has ended' : st.spin ? (st.spin.by ? `${st.spin.by} is spinning…` : 'Spinning…')
-    : prize ? (w?.kept ? `${w.name} keeps: ${w.prize}!` : w ? `${w.name} got: ${w.prize}${w.free ? '. Spin again!' : w.choose ? '. Keep it or spin again?' : ''}` : st.prizes.length ? (st.spinsEach > 1 ? `${st.spinsEach} spins each${st.keepOne ? ', one prize to keep' : ''}` : 'One spin each') : 'All the prizes are gone') : w ? (w.left ? `${w.name} won, but left. Spin again!` : me && w.pid === me.pid ? `You win, ${w.name}!` : `${w.name} wins!`)
+    : prize ? (w?.kept ? `${w.name} keeps: ${w.prize}!` : w ? `${w.name} ${w.grand ? 'won the grand prize' : 'got'}: ${w.prize}${w.grand && !w.free && !w.choose ? '!' : ''}${w.free ? '. Spin again!' : w.choose ? '. Keep it or spin again?' : ''}` : st.prizes.length ? (st.spinsEach > 1 ? `${st.spinsEach} spins each${st.keepOne ? ', one prize to keep' : ''}` : 'One spin each') : 'All the prizes are gone') : w ? (w.left ? `${w.name} won, but left. Spin again!` : me && w.pid === me.pid ? `You win, ${w.name}!` : `${w.name} wins!`)
     : on.length > 1 ? 'Ready to spin' : hand ? 'Waiting for names' : 'Waiting for players';
   $('wheelNames').hidden = !hand; $('people').hidden = hand && !live.length;
   $('wCount').textContent = st.names?.length ? `${on.length} ${on.length === 1 ? 'name' : 'names'} on the wheel` : 'No names on the wheel yet';
@@ -581,6 +605,7 @@ function render() {
     const gone = x.gone || x.fate === 'gone', prizeText = document.createElement(gone ? 's' : 'span');
     prizeText.textContent = x.prize; n.textContent = x.name; t.append(n, gone ? ' gave up: ' : x.fate === 'kept' ? ' kept: ' : ' got: ', prizeText); if (gone) li.className = 'gone';
     if (x.deciding) { const m = document.createElement('small'); m.textContent = 'Still deciding'; t.append(m); }
+    if (!gone && st.grand && x.prize === st.grand) { const m = document.createElement('small'); m.textContent = '🏆 Grand prize'; t.append(m); }
     if (x.free) { const m = document.createElement('small'); m.textContent = 'Spin again prize'; t.append(m); }
     if (x.gcash && !gone) { // only the host's page is ever sent this
       const g = document.createElement('span'), b = document.createElement('button'), tip = document.createElement('span');
@@ -605,11 +630,11 @@ function render() {
   $('spin').hidden = $('sitRow').hidden = prize || !hosting; $('prizeBox').hidden = !prize;
   $(prize ? 'mPrizes' : 'mPlayers').checked = true; $('modes').disabled = !!st.spin;
   if (st.host && !dirty) {
-    const key = JSON.stringify([st.host.prizes, st.host.again]);
+    const key = JSON.stringify([st.host.prizes, st.host.again, st.host.grand]);
     if (key !== shown) {
       shown = key;
       const n = new Map(); for (const x of st.host.prizes) n.set(x, (n.get(x) || 0) + 1);
-      $('rows').replaceChildren(...[...n].map(([x, c]) => prizeRow(x, c, st.host.again?.includes(x)))); countSlices();
+      $('rows').replaceChildren(...[...n].map(([x, c]) => prizeRow(x, c, st.host.again?.includes(x), x === st.host.grand))); countSlices();
     }
     $('oneEach').checked = st.host.oneEach;
   }
@@ -642,18 +667,25 @@ async function backup() {
 let shown;
 const copies = o => Math.min(99999, Math.max(1, Math.floor(+o.value) || 1));
 const total = () => [...$('rows').children].reduce((a, d) => a + copies(d.querySelector('.n')), 0);
-const rowData = () => [...$('rows').children].map(d => ({ name: d.querySelector('input').value.trim(), n: copies(d.querySelector('.n')), again: !!d.again })).filter(x => x.name);
+const rowData = () => [...$('rows').children].map(d => ({ name: d.querySelector('input').value.trim(), n: copies(d.querySelector('.n')), again: !!d.again, grand: !!d.grand })).filter(x => x.name);
 const againNames = () => [...new Set(rowData().filter(x => x.again).map(x => x.name))];
-function showAgain() { // one chip for each prize typed above
-  const names = [...new Set(rowData().map(x => x.name))], on = new Set(againNames()), box = $('againList');
+const grandName = () => rowData().find(x => x.grand)?.name || null;
+function showAgain() {
+  const on = new Set(againNames()), top = grandName();
   $('againBox').querySelector('summary').textContent = 'Spin again prizes' + (on.size ? ` (${on.size})` : '');
+  $('grandBox').querySelector('summary').textContent = 'Grand prize' + (top ? `: ${top}` : '');
+  chips($('againList'), on, (d, same, was) => { if (same) d.again = !was; });
+  chips($('grandList'), new Set(top ? [top] : []), (d, same, was) => { d.grand = same && !was; }); // only one at a time
+}
+function chips(box, on, pick) { // one chip for each prize typed above
+  const names = [...new Set(rowData().map(x => x.name))];
   if (box.dataset.key !== JSON.stringify(names)) {
     box.dataset.key = JSON.stringify(names);
     box.replaceChildren(...names.map(x => { const b = document.createElement('button'); b.type = 'button'; b.textContent = x; return b; }));
   }
   names.forEach((x, i) => {
     const b = box.children[i]; b.setAttribute('aria-pressed', on.has(x));
-    b.onclick = () => { for (const d of $('rows').children) if (d.querySelector('input').value.trim() === x) d.again = !on.has(x); edited(); };
+    b.onclick = () => { for (const d of $('rows').children) pick(d, d.querySelector('input').value.trim() === x, on.has(x)); edited(); };
   });
 }
 function countSlices() {
@@ -669,9 +701,9 @@ function countSlices() {
   }
 }
 const edited = () => { dirty = true; $('t-host').textContent = 'Setup •'; $('savePrizes').disabled = !!st.spin; countSlices(); };
-function prizeRow(name, n, again) {
+function prizeRow(name, n, again, grand) {
   const d = document.createElement('div'), i = document.createElement('input'), o = document.createElement('input');
-  d.className = 'prow'; d.again = !!again; i.type = 'text'; i.maxLength = 24; i.value = name; i.placeholder = 'Prize'; i.ariaLabel = 'Prize name';
+  d.className = 'prow'; d.again = !!again; d.grand = !!grand; i.type = 'text'; i.maxLength = 24; i.value = name; i.placeholder = 'Prize'; i.ariaLabel = 'Prize name';
   o.type = 'number'; o.className = 'n'; o.min = 1; o.inputMode = 'numeric'; o.ariaLabel = 'How many copies'; o.value = n; o.onfocus = () => o.select(); o.onchange = () => { o.value = copies(o); edited(); };
   const btn = (t, label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.ariaLabel = label; b.onclick = () => { fn(); edited(); }; return b; };
   const x = btn('×', 'Remove this prize', () => d.remove()); x.className = 'x';
@@ -884,7 +916,7 @@ $('modes').onchange = e => act('/mode', { mode: e.target.value });
 $('prizeBox').oninput = edited;
 $('prizeBox').onsubmit = async e => {
   e.preventDefault();
-  try { await post('/prizes', { host, prizes: rowData().flatMap(x => Array(x.n).fill(x.name)), oneEach: $('oneEach').checked, again: againNames() }); dirty = false; fail(); render(); hurry(); } catch (x) { fail(x); }
+  try { await post('/prizes', { host, prizes: rowData().flatMap(x => Array(x.n).fill(x.name)), oneEach: $('oneEach').checked, again: againNames(), grand: grandName() }); dirty = false; fail(); render(); hurry(); } catch (x) { fail(x); }
 };
 let sure;
 $('pickOn').onclick = () => { picked = new Set(); render(); $('pickPrizes').firstChild?.focus(); };
