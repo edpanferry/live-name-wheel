@@ -15,6 +15,7 @@ const MAX_PLAYERS = 100, CHAT_KEEP = 100, MAX_GAMES = 5000;
 const MAX_SLICES = 100;    // names are still readable on a computer at this many
 const KEEP_DAYS = 60;      // unused games are deleted after this
 const NUMBER_MS = 7 * 864e5; // GCash numbers are deleted this long after the spin
+const OVER = 'This game has ended.';
 const REACTIONS = ['👏', '😂', '😮', '❤️', '🔥', '🎉'];
 const EXAMPLES = ['Grand prize', 'Gift card', 'T-shirt', 'Sticker pack', 'Free coffee', 'Better luck next time'];
 const LETTERS = 'ABCDEFGHJKMNPQRSTVWXYZ23456789'; // nothing that looks like something else
@@ -42,6 +43,9 @@ const clean = (v, n) => [...String(v ?? '').replace(/[\p{C}\s]+/gu, ' ').trim()]
 const cleanPrizes = a => (Array.isArray(a) ? a : []).map(x => clean(x, 24)).filter(Boolean).slice(0, MAX_SLICES);
 // A Philippine mobile number as 09XXXXXXXXX, however it was typed; '' when it isn't one.
 const cleanGcash = v => { const m = /^(?:\+?63|0)?(9\d{9})$/.exec(typeof v === 'string' ? v.slice(0, 40).replace(/[\s().-]/g, '') : ''); return m ? '0' + m[1] : ''; };
+// When a game ends, in milliseconds. null = never. undefined = not a usable time.
+const cleanEnd = v => v === undefined || v === null || v === '' ? null : Number.isFinite(v) && v > Date.now() && v < Date.now() + 366 * 864e5 ? Math.floor(v) : undefined;
+const BAD_END = 'Pick an end time from now up to a year ahead.';
 const NEED_GCASH = 'Type your GCash number, like 0917 123 4567.';
 const cleanCode = v => { const c = String(v ?? '').toUpperCase(); return /^[A-Z0-9]{5}$/.test(c) ? c : ''; };
 const send = (res, event, data) => {
@@ -110,6 +114,7 @@ if (process.env.DB_FILE) {
   if (!db.prepare('PRAGMA table_info(spins)').all().some(c => c.name === 'gcash')) db.exec('ALTER TABLE spins ADD COLUMN gcash TEXT');
   if (!db.prepare('PRAGMA table_info(games)').all().some(c => c.name === 'ask_gcash')) db.exec('ALTER TABLE games ADD COLUMN ask_gcash INTEGER NOT NULL DEFAULT 1');
   if (!db.prepare('PRAGMA table_info(games)').all().some(c => c.name === 'pass')) db.exec('ALTER TABLE games ADD COLUMN pass TEXT');
+  if (!db.prepare('PRAGMA table_info(games)').all().some(c => c.name === 'ends_at')) db.exec('ALTER TABLE games ADD COLUMN ends_at INTEGER'); // empty = never ends
   loadNumberKey();
   for (const x of db.prepare("SELECT game, dev, rid, gcash FROM spins WHERE gcash IS NOT NULL AND gcash NOT LIKE 'v1:%'").all()) // saved before numbers were encrypted
     db.prepare('UPDATE spins SET gcash = ? WHERE game = ? AND dev = ?').run(lock(x.game, x), x.game, x.dev);
@@ -117,25 +122,26 @@ if (process.env.DB_FILE) {
 const run = (sql, ...v) => db?.prepare(sql).run(...v);
 
 // ---- one game
-function makeGame(code, pass = null) { // pass: the host password's hash, or null when the game has none
+function makeGame(code, pass = null, endsAt = null) { // pass: the host password's hash, or null when the game has none
   const players = new Map(); // secret id -> { pid, name, dev, net, res, seen, live, out, timer }
   const streams = new Map(); // open connections -> { host, p, ip }
   const records = new Map(); // device -> { rid, name, prize, at, dev, net, gcash }: one prize spin each, kept after leaving
   const kicked = new Set();
   let mode = 'players', prizes = [...EXAMPLES], oneEach = false, sitOut = false, askGcash = true, epoch = null; // epoch null = nothing set yet
-  let spin = null, lastWinner = null, chat = [], hostSeen = 0, usedAt = Date.now();
+  let spin = null, lastWinner = null, chat = [], hostSeen = 0, usedAt = Date.now(), toldOver = false;
+  const over = () => endsAt !== null && Date.now() >= endsAt; // nothing is deleted: the host can still look, and reopen it
 
   const saved = db?.prepare('SELECT * FROM games WHERE code = ?').get(code);
   if (saved) {
-    ({ mode, epoch } = saved); oneEach = !!saved.one_each; sitOut = !!saved.sit_out; askGcash = !!saved.ask_gcash; pass = saved.pass || null; prizes = JSON.parse(saved.prizes);
+    ({ mode, epoch } = saved); oneEach = !!saved.one_each; sitOut = !!saved.sit_out; askGcash = !!saved.ask_gcash; pass = saved.pass || null; endsAt = saved.ends_at ?? null; prizes = JSON.parse(saved.prizes);
     for (const q of db.prepare('SELECT rid, name, prize, at, dev, net, gcash FROM spins WHERE game = ? ORDER BY at').all(code)) records.set(q.dev, { ...q, gcash: numberOld(q) ? '' : unlock(code, q) });
     chat = db.prepare('SELECT id, pid, name, host, text, at FROM chat WHERE game = ? ORDER BY at DESC, rowid DESC LIMIT ?').all(code, CHAT_KEEP).reverse().map(q => ({ ...q, host: !!q.host }));
     run('UPDATE games SET used_at = ? WHERE code = ?', usedAt, code);
-  } else run('INSERT INTO games (code, epoch, mode, one_each, sit_out, prizes, created_at, used_at, pass) VALUES (?, NULL, ?, 0, 0, ?, ?, ?, ?)', code, mode, JSON.stringify(prizes), usedAt, usedAt, pass);
+  } else run('INSERT INTO games (code, epoch, mode, one_each, sit_out, prizes, created_at, used_at, pass, ends_at) VALUES (?, NULL, ?, 0, 0, ?, ?, ?, ?, ?)', code, mode, JSON.stringify(prizes), usedAt, usedAt, pass, endsAt);
 
   const save = () => {
     epoch ||= crypto.randomUUID();
-    run('UPDATE games SET epoch = ?, mode = ?, one_each = ?, sit_out = ?, prizes = ?, used_at = ?, ask_gcash = ? WHERE code = ?', epoch, mode, +oneEach, +sitOut, JSON.stringify(prizes), Date.now(), +askGcash, code);
+    run('UPDATE games SET epoch = ?, mode = ?, one_each = ?, sit_out = ?, prizes = ?, used_at = ?, ask_gcash = ?, ends_at = ? WHERE code = ?', epoch, mode, +oneEach, +sitOut, JSON.stringify(prizes), Date.now(), +askGcash, endsAt, code);
   };
   function addRecord(x) {
     // Game and device are the primary key, so the database itself refuses a second spin.
@@ -160,14 +166,14 @@ function makeGame(code, pass = null) { // pass: the host password's hash, or nul
   const state = () => ({
     players: active().map(p => ({ pid: p.pid, name: p.name, out: p.out })),
     spin: spin && { id: spin.id, names: spin.names, index: spin.index, jitter: spin.jitter, by: spin.by, rid: spin.rid, ms: SPIN_MS, elapsed: Date.now() - spin.at },
-    lastWinner, sitOut, askGcash, mode, prizes: prizesLeft(), hostHere: !!db || hostOpen(), spins: records.size,
+    lastWinner, sitOut, askGcash, endsAt, over: over(), mode, prizes: prizesLeft(), hostHere: !!db || hostOpen(), spins: records.size,
     records: [...records.values()].slice(-30).map(x => ({ rid: x.rid, name: x.name, prize: x.prize }))
   });
   const personal = m => {
     const x = m.p && records.get(m.p.dev);
     // GCash numbers leave the server only inside `host`.
     return { needGcash: askGcash && !!m.p && !x && !m.p.gcash, mine: x ? { rid: x.rid, name: x.name, prize: x.prize } : null,
-      host: m.host ? { saved: !!db, guarded: !!pass, epoch, mode, prizes, oneEach, askGcash, records: [...records.values()].map(q => q.gcash && numberOld(q) ? { ...q, gcash: '' } : q) } : undefined };
+      host: m.host ? { saved: !!db, guarded: !!pass, epoch, mode, prizes, oneEach, askGcash, endsAt, records: [...records.values()].map(q => q.gcash && numberOld(q) ? { ...q, gcash: '' } : q) } : undefined };
   };
 
   // What happened lately, for pages that check in. `n` numbers every change.
@@ -226,6 +232,7 @@ function makeGame(code, pass = null) { // pass: the host password's hash, or nul
   // Each of these returns why it was refused, or nothing when it worked.
   function spinPlayers() {
     const on = active().filter(p => !p.out);
+    if (over()) return OVER;
     if (mode === 'prizes') return 'Players spin for themselves in this mode.';
     if (spin || on.length < 2) return 'Two or more names are needed.';
     const index = crypto.randomInt(on.length), winner = on[index];
@@ -236,6 +243,7 @@ function makeGame(code, pass = null) { // pass: the host password's hash, or nul
   }
   function spinPrize(p, number) {
     const left = prizesLeft();
+    if (over()) return OVER;
     if (mode !== 'prizes') return 'Prizes are not on the wheel right now.';
     if (!p?.live) return 'Join first, then spin.';
     if (records.has(p.dev)) return 'This device has already had its spin.';
@@ -251,6 +259,7 @@ function makeGame(code, pass = null) { // pass: the host password's hash, or nul
   }
   function say(p, isHost, raw) {
     const text = clean(raw, 300);
+    if (!isHost && over()) return OVER;
     if (!isHost && !p?.live) return 'Join first, then chat.';
     if (!text) return 'Type a message first.';
     // Counted per device, so rejoining doesn't reset it.
@@ -264,6 +273,7 @@ function makeGame(code, pass = null) { // pass: the host password's hash, or nul
   // Reactions are collected and sent out together, so a busy crowd stays light.
   let waiting = [];
   function react(p, isHost, emoji, tag) {
+    if (!isHost && over()) return OVER;
     if (!isHost && !p?.live) return 'Join first, then react.';
     if (!REACTIONS.includes(emoji)) return 'Unknown reaction.';
     if (!allow('react:' + (p?.dev || 'host' + code), 10, 3)) return 'slow';
@@ -271,6 +281,7 @@ function makeGame(code, pass = null) { // pass: the host password's hash, or nul
     if (waiting.length < 40) waiting.push([emoji, clean(tag, 12)]);
   }
   function join(req, res, b) {
+    if (over()) return json(res, 409, { error: OVER });
     if (players.size >= MAX_PLAYERS) return json(res, 409, { error: 'This game is full.' });
     const base = clean(b.name, 18);
     if (!base) return json(res, 400, { error: 'Type a name first.' });
@@ -321,6 +332,7 @@ function makeGame(code, pass = null) { // pass: the host password's hash, or nul
       const list = cleanPrizes(b.prizes);
       if (!epoch && b.epoch) {
         epoch = clean(b.epoch, 40); mode = b.mode === 'prizes' ? 'prizes' : 'players'; oneEach = !!b.oneEach; askGcash = b.askGcash !== false;
+        if (Number.isFinite(b.endsAt)) endsAt = b.endsAt;
         if (list.length) prizes = list;
       }
       for (const x of Array.isArray(b.records) ? b.records : [])
@@ -328,6 +340,11 @@ function makeGame(code, pass = null) { // pass: the host password's hash, or nul
       save(); broadcast(); json(res, 200, { epoch });
     },
     '/ask-gcash': (b, res) => { askGcash = !!b.on; save(); broadcast(); reply(res); },
+    '/ends': (b, res) => {
+      const at = cleanEnd(b.at);
+      if (at === undefined) return reply(res, BAD_END, 400);
+      endsAt = at; toldOver = false; save(); broadcast(); reply(res);
+    },
     '/sitout': (b, res) => { sitOut = !!b.on; if (!sitOut) players.forEach(p => p.out = false); save(); broadcast(); reply(res); },
     '/reset': (b, res) => { players.forEach(p => p.out = false); broadcast(); reply(res); },
     '/chat-delete': (b, res) => { chat = chat.filter(m => m.id !== b.mid); run('DELETE FROM chat WHERE id = ? AND game = ?', String(b.mid), code); tell('chats', chat); reply(res); },
@@ -358,6 +375,7 @@ function makeGame(code, pass = null) { // pass: the host password's hash, or nul
       if (news) broadcast();
     },
     tidy() { // true when nobody needs this game in memory
+      if (over() && !toldOver) { toldOver = true; broadcast(); }
       for (const r of streams.keys()) if (!r.writableEnded) r.write(': keep-alive\n\n');
       for (const [id, p] of players) if (p.live && Date.now() - p.seen > SILENT_MS) drop(id);
       return !players.size && !streams.size && !spin && Date.now() - usedAt > (db ? 6e5 : 864e5);
@@ -374,11 +392,11 @@ function findGame(code, isHost) {
   if (!games.has(code) && (stored(code) || isHost)) games.set(code, makeGame(code));
   return games.get(code) || null;
 }
-function newGame(pass) {
+function newGame(pass, endsAt) {
   if ((db ? db.prepare('SELECT COUNT(*) c FROM games').get().c : games.size) >= MAX_GAMES) return null;
   let code;
   do code = Array.from({ length: 5 }, () => LETTERS[crypto.randomInt(LETTERS.length)]).join(''); while (games.has(code) || stored(code));
-  games.set(code, makeGame(code, pass));
+  games.set(code, makeGame(code, pass, endsAt));
   return code;
 }
 
@@ -478,7 +496,9 @@ async function handle(req, res) {
     const pw = typeof b.password === 'string' ? b.password : '';
     if (pw && (pw.length < 6 || pw.length > 100)) return json(res, 400, { error: 'Use at least 6 characters for the password, or leave it empty.' });
     if (pw && !db) return json(res, 400, { error: 'Passwords need a database on this server.' }); // without one a restart would forget it
-    const code = newGame(pw ? await hashPassword(pw) : null);
+    const endsAt = cleanEnd(b.endsAt);
+    if (endsAt === undefined) return json(res, 400, { error: BAD_END });
+    const code = newGame(pw ? await hashPassword(pw) : null, endsAt);
     return code ? json(res, 200, { game: code, key: keyOf(code), pass: games.get(code).newPass() }) : json(res, 503, { error: 'No room for more games right now.' });
   }
   if (route === '/join' && !allow('join:' + ip, 120, 2)) return json(res, 429, { error: 'Too many people joining at once. Try again in a moment.' });
@@ -509,7 +529,7 @@ setInterval(() => {
 }, 10000);
 const cleanUp = () => { // games in use have a recent used_at
   for (const code of games.keys()) run('UPDATE games SET used_at = ? WHERE code = ?', Date.now(), code);
-  run('DELETE FROM games WHERE used_at < ?', Date.now() - KEEP_DAYS * 864e5);
+  run('DELETE FROM games WHERE used_at < ? AND (ends_at IS NULL OR ends_at < ?)', Date.now() - KEEP_DAYS * 864e5, Date.now()); // never before its end time
   run('UPDATE spins SET gcash = NULL WHERE gcash IS NOT NULL AND at <= ?', Date.now() - NUMBER_MS);
   games.forEach(g => g.forgetNumbers());
   db?.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get(); // so deleted numbers don't linger in the database's side file
