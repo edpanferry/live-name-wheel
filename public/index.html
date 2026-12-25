@@ -113,6 +113,10 @@ body.full #fullBtn{position:fixed;top:calc(14px + env(safe-area-inset-top));left
 @media(prefers-reduced-motion:reduce){#ratePop{animation:none}}
 .stars{display:flex;margin:4px 0 2px -8px}.stars button{width:44px;min-height:44px;padding:0;border:0;border-radius:10px;background:none}.stars svg{display:block;width:28px;height:28px;margin:auto;overflow:visible}.stars .off{fill:#fff;stroke:var(--ink);stroke-width:2;stroke-linejoin:round}.stars .on{fill:var(--ink)}
 ul.short{max-height:none}li.foldBox{padding:0;background:none}li .fold{min-height:36px;padding:0 14px;border-radius:999px;background:var(--ink);color:#fff;font-size:15px}
+#endGame{justify-self:start;color:#9c0d18}#endYes{background:var(--red);color:#fff}
+#endAsk{border:3px solid var(--ink);border-radius:20px;padding:20px;background:var(--card);color:var(--ink);width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto}#endAsk::backdrop{background:#23123acc}#endForm{display:grid;gap:16px}#endForm h2,#endForm p{margin:0}#endForm label{display:grid;gap:6px;font-weight:800}#endForm input{flex:none;width:100%}#endErr{color:#9c0d18;font-weight:800}#endForm .row button{flex:1 1 150px}
+#endedBox{display:grid;gap:12px;outline:0}#endedBox p{margin:0}#endedBox a{color:inherit;font-weight:800}#endedBox[hidden],#endPwBox[hidden]{display:none!important}
+body.ended aside>:not(h1):not(#endedBox),body.ended #react,body.ended #chat,body.ended #qrBtn,body.ended #bigSpin{display:none!important}
 #limitBox{display:grid;gap:10px}#limitBox .row{justify-content:flex-start}#limit{width:100%;flex:none}
 /* spacing */
 .pane{gap:20px}#host fieldset{gap:8px}#make,#enter{gap:12px}#make h2+p{margin-bottom:4px}#make .when{margin-top:6px}#make .go,#enter .main{margin-top:8px}#home{gap:24px}
@@ -155,6 +159,7 @@ ul.short{max-height:none}li.foldBox{padding:0;background:none}li .fold{min-heigh
   <div id="place" class="row"><p>Game code: <b id="codeNow"></b></p><a href="/">Main page</a></div>
   <div id="ends" hidden><span id="endText"></span><div id="clock" role="timer" hidden><span><b></b>days</span><span><b></b>hrs</span><span><b></b>min</span><span><b></b>sec</span></div></div>
   <p id="err" role="alert" hidden></p>
+  <div id="endedBox" tabindex="-1" hidden><p>The host ended this game, and everything in it was deleted.</p><a href="/">Go to the main page</a></div>
   <form id="unlock" hidden><h2>Host password</h2><div class="ask"><input type="password" id="pw" maxlength="100" placeholder="Host password" aria-label="Host password" autocomplete="current-password"><button type="button" class="q" aria-label="About the host password" aria-describedby="note3">?</button><span class="note" id="note3" role="tooltip">This game is protected. Type its password to control the wheel.</span></div><button class="main">Unlock</button></form>
   <div id="tabs" role="tablist" aria-label="Game sections" hidden><button role="tab" id="t-play" aria-controls="play">Play</button><button role="tab" id="t-crowd" aria-controls="crowd">People</button><button role="tab" id="t-host" aria-controls="host">Setup</button><button role="tab" id="t-invite" aria-controls="invite">Share</button><button role="tab" id="t-results" aria-controls="results">Results</button></div>
   <div id="play" class="pane">
@@ -186,6 +191,7 @@ ul.short{max-height:none}li.foldBox{padding:0;background:none}li .fold{min-heigh
     <form id="limitBox"><div class="ask when"><label for="limit">Player limit (optional)</label><button type="button" class="q" aria-label="About the player limit" aria-describedby="note9">?</button><span class="note" id="note9" role="tooltip">Once this many people are here, nobody else can join until someone leaves. Left empty, there’s no limit.</span></div>
       <input type="number" id="limit" min="1" step="1" inputmode="numeric" placeholder="No limit"><div class="row"><button id="saveLimit">Save limit</button><button type="button" id="noLimit" hidden>Remove</button></div></form>
     </div></details>
+    <button type="button" id="endGame">End game</button>
   </div>
   <div id="invite" class="pane" hidden>
     <div id="share"><div id="qr"></div><div><p id="how">Players on your Wi-Fi join at</p><p id="link"></p></div></div>
@@ -212,6 +218,9 @@ ul.short{max-height:none}li.foldBox{padding:0;background:none}li .fold{min-heigh
 <p>Made by <a href="https://edpanferry.com/">Ferry Edpan</a>. See <a href="https://appsbyedpanferry.duckdns.org/">more apps by Ferry</a>.</p></div></section>
 <button id="qrBtn" aria-label="Show QR code to join" title="Show QR code" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M2 2h9v9H2zm2.500 2.500v4h4v-4zM13 2h9v9h-9zm2.500 2.500v4h4v-4zM2 13h9v9H2zm2.500 2.500v4h4v-4zM13 13h3v3h-3zm6 0h3v3h-3zm-3 3h3v3h-3zm-3 3h3v3h-3zm6 0h3v3h-3z"/></svg></button>
 <dialog id="scanBox" aria-labelledby="scanTitle"><div class="row"><h2 id="scanTitle">Scan QR code</h2><button type="button" id="scanHide" aria-label="Close">×</button></div><div id="scanView"><video id="scanVideo" playsinline muted></video></div><p id="scanSay" role="status"></p></dialog>
+<dialog id="endAsk" aria-labelledby="endTitle" aria-describedby="endSay"><form id="endForm"><h2 id="endTitle">End this game?</h2><p id="endSay">This deletes everything in it for everyone: names, prizes, results, chat and saved GCash numbers. The link stops working. You can’t undo this.</p>
+  <label id="endPwBox" hidden>Host password<input type="password" id="endPw" maxlength="100" autocomplete="current-password"></label><p id="endErr" role="alert" hidden></p>
+  <div class="row"><button type="button" id="endNo">Keep game</button><button id="endYes">Delete everything</button></div></form></dialog>
 <dialog id="qrBig" aria-labelledby="qrTitle"><div class="row"><h2 id="qrTitle">Scan to join</h2><button id="qrHide" aria-label="Close">×</button></div><div id="qrPic"></div><p id="qrLink"></p></dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" integrity="sha384-mZT2gIty7ZDdOGkxfP6joZcYdMW1Jvj9dRlfpTmaJAKKXTqzygtB22k7FLe+KZC1" crossorigin="anonymous"></script>
 <script>{
@@ -320,7 +329,7 @@ function draw() {
 }
 
 // A good moment to ask for a rating: a spin has just landed and nobody is busy with something else.
-const quiet = () => !st.spin && !full && !document.hidden && $('chatBox').hidden && !document.querySelector('dialog[open]') && !document.activeElement?.matches('input,textarea,select');
+const quiet = () => !dead && !st.spin && !full && !document.hidden && $('chatBox').hidden && !document.querySelector('dialog[open]') && !document.activeElement?.matches('input,textarea,select');
 function animate(s) {
   cancelAnimationFrame(raf);
   s.roll = { from: underPin(s.names.length), done: 0, rows: Math.round(s.ms / 1000 * 16) };
@@ -459,6 +468,7 @@ async function answer(p, ok) {
   hurry();
 }
 // Long lists show the first names and a pill with how many more there are.
+let dead = false; // the host ended this game
 const FOLD = 16, openLists = {}, shownLists = {};
 function fillList(id, all, extra, item) {
   const key = JSON.stringify([all, extra, !!openLists[id]]);
@@ -476,6 +486,7 @@ function fillList(id, all, extra, item) {
   if (focused) b.focus({ preventScroll: true });
 }
 function render() {
+  if (dead) return;
   showTabs();
   const prize = st.mode === 'prizes', live = st.players, hand = !prize && !!st.byHand, on = entries().filter(p => !p.out), b = $('banner'), w = st.lastWinner;
   if (st.spin) { if (spinning?.id !== st.spin.id) animate(st.spin); }
@@ -703,6 +714,18 @@ const on = {
     if (!d.length) setUnread(0); },
   // Dropped while asleep or offline: this page is back, so put the name back.
   gone: () => { es.close(); const n = me?.name, g = me?.gcash; save(null); n ? join(n, g) : connect(); },
+  // The host deleted the game: stop asking, and forget what this browser kept about it.
+  ended: () => {
+    if (dead) return;
+    dead = true; es.close(); clearTimeout(retry); cancelAnimationFrame(raf); spinning = null; landed = null; me = null; host = undefined;
+    try { sessionStorage.removeItem(seat); sessionStorage.removeItem(passKey); sessionStorage.removeItem('wheelTab:' + code); localStorage.removeItem(copyKey); localStorage.removeItem('wheelHost:' + code); } catch {}
+    try { store('wheelGames', JSON.stringify(JSON.parse(store('wheelGames') || '[]').filter(c => c !== code))); } catch {}
+    document.querySelectorAll('dialog[open]').forEach(d => d.close());
+    if (document.body.classList.contains('full')) $('fullBtn').click();
+    st = { players: [], records: [], prizes: [], mode: 'players' }; fail(); draw();
+    document.title = 'This game has ended'; $('banner').className = ''; $('banner').textContent = 'This game has ended';
+    document.body.classList.add('ended'); $('endedBox').hidden = false; $('endedBox').focus({ preventScroll: true }); scrollTo(0, 0);
+  },
   // The host's page may still be bringing the game back, so keep trying.
   missing: () => {
     $('banner').className = ''; $('banner').textContent = "Can't find this game"; fail(Error('Check the code. If the host is reconnecting, this page will carry on by itself.'));
@@ -756,6 +779,16 @@ $('sitout').onchange = e => act('/sitout', { on: e.target.checked });
 $('ask').onchange = e => act('/ask-gcash', { on: e.target.checked });
 $('spinLen').oninput = () => { sliding = true; showLen(); };
 $('spinLen').onchange = async () => { const ms = $('spinLen').value * 1000; await act('/spin-time', { ms }); st.spinMs = ms; sliding = false; };
+const endFail = e => { $('endErr').textContent = e ? e instanceof TypeError ? "Can't reach the game. Check your connection and try again." : e.message : ''; $('endErr').hidden = !e; };
+$('endGame').onclick = () => { endFail(); $('endPw').value = ''; $('endPwBox').hidden = !st.host?.guarded; $('endPw').required = !!st.host?.guarded; $('endAsk').showModal(); $(st.host?.guarded ? 'endPw' : 'endNo').focus(); };
+$('endNo').onclick = () => $('endAsk').close();
+$('endAsk').onclose = () => { $('endPw').value = ''; };
+$('endForm').onsubmit = async e => {
+  e.preventDefault(); endFail(); $('endYes').disabled = true;
+  try { await post('/end-game', { host, sure: code, password: $('endPw').value }); on.ended(); }
+  catch (x) { x.locked ? relock() : endFail(x); if (!$('endPwBox').hidden) $('endPw').select(); }
+  finally { $('endYes').disabled = false; }
+};
 $('limit').oninput = () => { limitDirty = true; $('saveLimit').disabled = !$('limit').value; };
 const setLimit = max => post('/limit', { host, max }).then(() => { limitDirty = false; fail(); hurry(); }, e => e.locked ? relock() : fail(e));
 $('limitBox').onsubmit = e => { e.preventDefault(); if ($('limit').value) setLimit(+$('limit').value); };
@@ -917,7 +950,8 @@ function startPage() {
     if (!game) return fail(Error('A game code has 5 letters or numbers.'));
     if (!name) return fail(Error('Type your name first.'));
     try {
-      if (!(await post('/exists', { game })).exists) return fail(Error("There's no game with that code."));
+      const found = await post('/exists', { game });
+      if (!found.exists) return fail(Error(found.ended ? 'That game has ended.' : "There's no game with that code."));
       try { sessionStorage.wheelName = name; } catch {}
       location.href = '/g/' + game;
     } catch (x) { fail(x); }

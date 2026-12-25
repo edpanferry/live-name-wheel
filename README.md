@@ -13,6 +13,7 @@ A free live wheel of names. Everyone joins from their own phone, their name land
 - **Separate games:** each has its own code, players' link, QR code and private host link, with an optional host password.
 - **Star ratings** from real visitors, one per browser. The app asks in a small pop-up after a spin, and the app list shows the score.
 - **No player maximum**, unless the host sets a limit. Tested with 2,000 simulated players.
+- **End a game:** the host can delete a game and everything in it. A game with a password asks for it again.
 - **Join by camera:** scan a game's QR code from the main page. Pictures stay on the device.
 - **Full screen wheel** for projectors and shared screens.
 - **Spin length:** the host picks 2 to 30 seconds.

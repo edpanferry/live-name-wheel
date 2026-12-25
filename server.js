@@ -118,6 +118,7 @@ if (process.env.DB_FILE) {
     CREATE TABLE IF NOT EXISTS games (code TEXT PRIMARY KEY, epoch TEXT, mode TEXT NOT NULL, one_each INTEGER NOT NULL, sit_out INTEGER NOT NULL, prizes TEXT NOT NULL, created_at INTEGER NOT NULL, used_at INTEGER NOT NULL, ask_gcash INTEGER NOT NULL DEFAULT 1, pass TEXT);
     CREATE TABLE IF NOT EXISTS spins (game TEXT NOT NULL REFERENCES games(code) ON DELETE CASCADE, dev TEXT NOT NULL, rid TEXT NOT NULL, name TEXT NOT NULL, prize TEXT NOT NULL, at INTEGER NOT NULL, net TEXT, gcash TEXT, PRIMARY KEY (game, dev));
     CREATE TABLE IF NOT EXISTS chat (id TEXT PRIMARY KEY, game TEXT NOT NULL REFERENCES games(code) ON DELETE CASCADE, pid TEXT, name TEXT NOT NULL, host INTEGER NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS ended (code TEXT PRIMARY KEY, at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS ratings (app TEXT NOT NULL, dev TEXT NOT NULL, stars INTEGER NOT NULL, net TEXT, at INTEGER NOT NULL, PRIMARY KEY (app, dev));
     CREATE INDEX IF NOT EXISTS chat_game ON chat (game, at);`);
   if (!db.prepare('PRAGMA table_info(spins)').all().some(c => c.name === 'gcash')) db.exec('ALTER TABLE spins ADD COLUMN gcash TEXT');
@@ -136,12 +137,13 @@ if (process.env.DB_FILE) {
 const run = (sql, ...v) => db?.prepare(sql).run(...v);
 
 // ---- one game
+const notHost = b => b.locked ? { locked: true, error: 'This game needs its host password.' } : { error: 'Only the host can do that.' };
 function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the host password's hash, or null when the game has none
   const players = new Map(); // secret id -> { pid, name, dev, net, res, seen, live, out, timer }
   const streams = new Map(); // open connections -> { host, p, ip }
   const records = new Map(); // device -> { rid, name, prize, at, dev, net, gcash }: one prize spin each, kept after leaving
   const kicked = new Set();
-  let spinMs = null, limit = null;
+  let spinMs = null, limit = null, closed = false;
   let byHand = false, names = []; // players mode: the host's typed names [{ name, out, dev? }] instead of whoever has joined
   let mode = 'players', prizes = [...EXAMPLES], oneEach = false, sitOut = false, askGcash = false, epoch = null; // epoch null = nothing set yet
   let spin = null, lastWinner = null, chat = [], hostSeen = 0, usedAt = Date.now(), toldOver = false;
@@ -290,7 +292,7 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
     lastWinner = null;
     broadcast();
     // In a huge game the spin above lasts long enough for every page to hear of it before it lands.
-    setTimeout(() => { spin = null; lastWinner = done(); broadcast(); }, spin.ms);
+    setTimeout(() => { if (closed) return; spin = null; lastWinner = done(); broadcast(); }, spin.ms);
   }
   // Each of these returns why it was refused, or nothing when it worked.
   function spinPlayers() {
@@ -450,13 +452,20 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
     unlocked(t) { const [exp, mac] = String(t || '').split('.'); return !pass || (+exp > Date.now() && same(mac, passMac(exp))); },
     end: () => ({ at: endsAt, zone }),
     size: () => players.size,
+    guarded: !!pass,
+    close() { // the host ended the game for good
+      closed = true;
+      for (const p of players.values()) clearTimeout(p.timer);
+      for (const r of streams.keys()) { send(r, 'ended', {}); r.end(); }
+      players.clear(); streams.clear(); records.clear(); chat = []; names = []; prizes = [];
+    },
     newPass() { const exp = Date.now() + PASS_MS; return pass ? `${exp}.${passMac(exp)}` : ''; },
     async checkPassword(pw) { const [salt, hash] = pass.split(':'); return same(await scrypt(pw, salt), hash); },
     handle(route, b, req, res, isHost) {
       usedAt = Date.now();
       if (Object.hasOwn(anyone, route)) return anyone[route](b, res, isHost, req);
       if (!Object.hasOwn(hostOnly, route)) return json(res, 404, { error: 'Not found' });
-      if (!isHost) return json(res, 403, b.locked ? { locked: true, error: 'This game needs its host password.' } : { error: 'Only the host can do that.' });
+      if (!isHost) return json(res, 403, notHost(b));
       hostOnly[route](b, res, isHost, req);
     },
     forgetNumbers() { // the saved copy is deleted by cleanUp
@@ -495,8 +504,25 @@ const games = new Map();
 const stored = code => !!db?.prepare('SELECT 1 FROM games WHERE code = ?').get(code);
 // For link previews: only looks, so opening a link never starts or changes a game.
 const endOf = code => games.get(code)?.end() || db?.prepare('SELECT ends_at at, ends_tz zone FROM games WHERE code = ?').get(code);
+// Games their host deleted. Only the code is kept, so an old link or saved copy can't bring one back.
+const endedNow = new Map(); // code -> when; the only record on a server without a database
+const endedAt = code => endedNow.get(code) || db?.prepare('SELECT at FROM ended WHERE code = ?').get(code)?.at || 0;
+function deleteGame(code) {
+  const at = Date.now();
+  if (db) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      run('INSERT OR IGNORE INTO ended (code, at) VALUES (?, ?)', code, at);
+      for (const t of ['spins', 'chat']) run(`DELETE FROM ${t} WHERE game = ?`, code);
+      run('DELETE FROM games WHERE code = ?', code);
+      db.exec('COMMIT');
+    } catch (e) { db.exec('ROLLBACK'); throw e; }
+  } else endedNow.set(code, at);
+  games.get(code)?.close(); games.delete(code);
+  db?.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get(); // nothing left in the database's side file
+}
 function findGame(code, isHost) {
-  if (!code) return null;
+  if (!code || !games.has(code) && endedAt(code)) return null;
   // The host's key proves the game was real, so their page can bring it back after a restart.
   if (!games.has(code) && (stored(code) || isHost)) games.set(code, makeGame(code));
   return games.get(code) || null;
@@ -504,7 +530,7 @@ function findGame(code, isHost) {
 function newGame(pass, endsAt, zone) {
   if ((db ? db.prepare('SELECT COUNT(*) c FROM games').get().c : games.size) >= MAX_GAMES) return null;
   let code;
-  do code = Array.from({ length: 5 }, () => LETTERS[crypto.randomInt(LETTERS.length)]).join(''); while (games.has(code) || stored(code));
+  do code = Array.from({ length: 5 }, () => LETTERS[crypto.randomInt(LETTERS.length)]).join(''); while (games.has(code) || stored(code) || endedAt(code));
   games.set(code, makeGame(code, pass, endsAt, zone));
   return code;
 }
@@ -575,7 +601,7 @@ async function handle(req, res) {
     const home = route === '/';
     if (!home) res.setHeader('X-Robots-Tag', 'noindex');  // keep games out of search results
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    const code = home ? null : route.slice(3).toUpperCase(), end = code && allow('end:' + ip, 300, 5) ? endOf(code) : null, done = !!end?.at && end.at <= Date.now(), when = end?.at ? endText(end.at, end.zone) : '';
+    const code = home ? null : route.slice(3).toUpperCase(), end = code && allow('end:' + ip, 300, 5) ? endedAt(code) ? { at: endedAt(code) } : endOf(code) : null, done = !!end?.at && end.at <= Date.now(), when = end?.at ? endText(end.at, end.zone) : '';
     const title = home ? 'Names on Wheel' : done ? `Wheel game ${code} has ended` : `Join wheel game ${code}${when && ` (ends ${when})`}`;
     const about = done ? `This game ended ${when}.` : `${when && `Ends ${when}. `}Join with your name and watch the wheel spin live, with prizes, chat and reactions.`;
     const fill = { site, body: home ? 'home' : '', path: route, title, about, tab: home ? 'Names on Wheel: free live wheel of names spinner' : 'Names on Wheel', seo: home ? seoTags(site) : '' };
@@ -594,7 +620,7 @@ async function handle(req, res) {
     const game = findGame(code, hasKey), isHost = hasKey && !!game?.unlocked(rest.join('.'));
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering': 'no' });
     res.on('error', () => {});
-    if (!game) { send(res, 'missing', {}); return res.end(); }
+    if (!game) { send(res, endedAt(code) ? 'ended' : 'missing', {}); return res.end(); }
     return game.stream(req, res, url.searchParams.get('id'), isHost, ip);
   }
   if (route === '/ratings' || route === '/rate') { // the app list may read the score from its own address; rating is only done here
@@ -628,10 +654,11 @@ async function handle(req, res) {
   const isHost = hasKey && !!game?.unlocked(b.pass); b.locked = hasKey && !!game && !isHost;
   if (route === '/poll') {
     const wait = waitFor(ip, clean(b.id || b.tag, 40), isHost ? 0 : game?.size() || 0);
-    if (!game) return json(res, 200, { events: [['missing', {}]], wait });
+    if (!game) return json(res, 200, { events: [[endedAt(code) ? 'ended' : 'missing', {}]], wait });
     res.setHeader('X-Wait', wait);
   }
-  if (route === '/exists') return json(res, 200, { exists: !!game });
+  if (route === '/exists') return json(res, 200, { exists: !!game, ended: !game && !!endedAt(code) });
+  if (!game && endedAt(code)) return json(res, 410, { error: 'This game has ended.' });
   if (!game) return json(res, 404, { error: "There's no game with that code." });
   if (route === '/unlock') {
     if (!hasKey) return json(res, 403, { error: 'Only the host can do that.' });
@@ -639,6 +666,16 @@ async function handle(req, res) {
     if (!allow('unlock:' + ip, 8, 1 / 30) || !allow('unlock:' + code, 20, 1 / 20)) return json(res, 429, { error: 'Too many tries. Wait a minute, then try again.' });
     const ok = typeof b.password === 'string' && b.password.length <= 100 && await game.checkPassword(b.password);
     return ok ? json(res, 200, { pass: game.newPass() }) : json(res, 403, { error: "That password isn't right." });
+  }
+  if (route === '/end-game') {
+    if (!isHost) return json(res, 403, notHost(b));
+    if (b.sure !== code) return json(res, 400, { error: 'Confirm that you want to end this game.' });
+    if (game.guarded) { // typed again every time, even in a tab that is already let in
+      if (!allow('unlock:' + ip, 8, 1 / 30) || !allow('unlock:' + code, 20, 1 / 20)) return json(res, 429, { error: 'Too many tries. Wait a minute, then try again.' });
+      if (typeof b.password !== 'string' || !b.password || b.password.length > 100 || !await game.checkPassword(b.password)) return json(res, 403, { error: "That password isn't right." });
+    }
+    if (games.get(code) === game) deleteGame(code);
+    return json(res, 200, { ok: true });
   }
   game.handle(route, b, req, res, isHost);
 }
