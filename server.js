@@ -445,7 +445,7 @@ const RATED_APPS = ['names-on-wheel'], NEW_PER_NET = 5; // new ratings a day fro
 const myRating = (app, dev) => dev && db.prepare('SELECT stars FROM ratings WHERE app = ? AND dev = ?').get(app, dev)?.stars || null;
 const ratingOf = app => { const x = db.prepare('SELECT COUNT(*) count, AVG(stars) average FROM ratings WHERE app = ?').get(app); return { count: x.count, average: x.count ? Math.round(x.average * 10) / 10 : null }; };
 const raterOf = req => readToken(cookies(req).rater);
-function rate(b, req, res) { // one rating per browser, which it can change; the cookie works from both of the site's addresses
+function rate(b, req, res) { // one rating per browser, which it can change
   if (!RATED_APPS.includes(b.app) || !Number.isInteger(b.stars) || b.stars < 1 || b.stars > 5) return [400, { error: 'Pick 1 to 5 stars.' }];
   const known = raterOf(req), dev = known || crypto.randomUUID(), net = sign('rate:' + ipOf(req)), now = Date.now();
   const had = known && db.prepare('SELECT 1 FROM ratings WHERE app = ? AND dev = ?').get(b.app, dev);
@@ -562,11 +562,11 @@ async function handle(req, res) {
     if (!game) { send(res, 'missing', {}); return res.end(); }
     return game.stream(req, res, url.searchParams.get('id'), isHost, ip);
   }
-  if (route === '/ratings' || route === '/rate') { // only the app list may read these from another address
+  if (route === '/ratings' || route === '/rate') { // the app list may read the score from its own address; rating is only done here
     if (!db) return json(res, 404, { error: 'Not found' });
     res.setHeader('Vary', 'Origin');
-    if (req.headers.origin === HOME_SITE) { res.setHeader('Access-Control-Allow-Origin', HOME_SITE); res.setHeader('Access-Control-Allow-Credentials', 'true'); }
-    else if (req.headers.origin && req.headers.origin !== site && route === '/rate') return json(res, 403, { error: 'Not allowed from another site.' });
+    if (req.headers.origin === HOME_SITE) res.setHeader('Access-Control-Allow-Origin', HOME_SITE);
+    if (route === '/rate' && req.headers.origin && req.headers.origin !== site) return json(res, 403, { error: 'Not allowed from another site.' });
     if (!allow('rate:' + ip, 60, 1)) return json(res, 429, { error: 'Too many requests. Try again in a moment.' });
     if (route === '/ratings' && req.method === 'GET') return json(res, 200, Object.fromEntries(RATED_APPS.map(a => [a, { ...ratingOf(a), mine: myRating(a, raterOf(req)) }])));
   }

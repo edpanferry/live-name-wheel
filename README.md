@@ -11,7 +11,7 @@ A free live wheel of names. Everyone joins from their own phone, their name land
 - **Players on the wheel:** names appear when people join and drop off when they leave, or the host types them by hand and accepts or ignores players who ask to join.
 - **Prizes on the wheel:** one recorded spin per device, with a counter for how many times each prize appears.
 - **Separate games:** each has its own code, players' link, QR code and private host link, with an optional host password.
-- **Star ratings** from real visitors, one per browser, shown on the app and on the app list.
+- **Star ratings** from real visitors, one per browser. The app asks in a small pop-up after a spin, and the app list shows the score.
 - **Join by camera:** scan a game's QR code from the main page. Pictures stay on the device.
 - **Full screen wheel** for projectors and shared screens.
 - **Spin length:** the host picks 2 to 30 seconds.

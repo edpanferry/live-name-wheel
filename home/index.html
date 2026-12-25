@@ -32,9 +32,9 @@ h1{font-size:clamp(34px,3.6vw,46px);margin-top:22px}
 .me ul{list-style:none;margin:20px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:0 20px}.me li a{display:inline-block;padding:9px 0}.me li a:hover,footer a:hover{color:var(--sun)}
 h2{font-size:28px;margin-bottom:18px}
 .apps{display:grid;gap:16px}
-.rate{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;margin:4px 0 12px -5px}.rate[hidden]{display:none}.stars{display:flex}
-.stars button{width:34px;height:44px;padding:0;border:0;background:none;cursor:pointer}.stars button:focus-visible{outline:3px solid var(--sun);border-radius:8px}.stars svg{display:block;width:24px;height:24px;margin:auto}.off{fill:#4a4a4a}.on{fill:var(--sun)}.stars button:disabled{cursor:wait}
-.info .rate p{margin:0 0 0 5px;font-size:14px}
+.rate{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;margin:0 0 14px}.rate[hidden]{display:none}.stars{display:flex;gap:3px}
+.stars svg{display:block;width:20px;height:20px}.off{fill:#4a4a4a}.on{fill:var(--sun)}
+.info .rate p{margin:0;font-size:14px}
 .app{display:grid;grid-template-columns:clamp(104px,24%,190px) minmax(0,1fr);background:var(--panel);border-radius:20px;overflow:hidden}
 .art{display:grid;place-items:center;background:#ffc629;padding:12px}
 .wheel{display:block;width:100%;height:auto}.wheel text{font:700 27px "Space Grotesk",sans-serif}
@@ -67,7 +67,7 @@ footer{border-top:1px solid var(--line)}footer .wrap{display:flex;flex-wrap:wrap
       <div class="info">
         <h3><a href="https://namesonwheel.appsbyedpanferry.duckdns.org/">Names on Wheel</a></h3>
         <p>A live wheel of names for groups, classes and giveaways. Everyone joins from their own phone and sees the same spin. Free, with no sign-up.</p>
-        <div class="rate" data-app="names-on-wheel" data-name="Names on Wheel" hidden></div>
+        <div class="rate" data-app="names-on-wheel" hidden></div>
         <a class="btn" href="https://namesonwheel.appsbyedpanferry.duckdns.org/" aria-label="Open app: Names on Wheel">Open app</a>
       </div>
     </article>
@@ -75,5 +75,5 @@ footer{border-top:1px solid var(--line)}footer .wrap{display:flex;flex-wrap:wrap
 </section>
 </main>
 <footer><div class="wrap"><span>Made by Ferry Edpan</span><span><a href="https://edpanferry.com/projects/">See my other projects</a></span></div></footer>
-<script src="https://namesonwheel.appsbyedpanferry.duckdns.org/rate.js" defer></script>
+<script src="https://namesonwheel.appsbyedpanferry.duckdns.org/rate.js?v=2" defer></script>
 </body></html>
