@@ -9,5 +9,5 @@ AddDefaultCharset utf-8
 Header set X-Content-Type-Options nosniff
 Header set X-Frame-Options DENY
 Header set Referrer-Policy strict-origin-when-cross-origin
-Header set Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+Header set Content-Security-Policy "default-src 'none'; script-src https://namesonwheel.appsbyedpanferry.duckdns.org; connect-src https://namesonwheel.appsbyedpanferry.duckdns.org; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 </IfModule>

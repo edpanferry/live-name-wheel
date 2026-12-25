@@ -117,6 +117,7 @@ if (process.env.DB_FILE) {
     CREATE TABLE IF NOT EXISTS games (code TEXT PRIMARY KEY, epoch TEXT, mode TEXT NOT NULL, one_each INTEGER NOT NULL, sit_out INTEGER NOT NULL, prizes TEXT NOT NULL, created_at INTEGER NOT NULL, used_at INTEGER NOT NULL, ask_gcash INTEGER NOT NULL DEFAULT 1, pass TEXT);
     CREATE TABLE IF NOT EXISTS spins (game TEXT NOT NULL REFERENCES games(code) ON DELETE CASCADE, dev TEXT NOT NULL, rid TEXT NOT NULL, name TEXT NOT NULL, prize TEXT NOT NULL, at INTEGER NOT NULL, net TEXT, gcash TEXT, PRIMARY KEY (game, dev));
     CREATE TABLE IF NOT EXISTS chat (id TEXT PRIMARY KEY, game TEXT NOT NULL REFERENCES games(code) ON DELETE CASCADE, pid TEXT, name TEXT NOT NULL, host INTEGER NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS ratings (app TEXT NOT NULL, dev TEXT NOT NULL, stars INTEGER NOT NULL, net TEXT, at INTEGER NOT NULL, PRIMARY KEY (app, dev));
     CREATE INDEX IF NOT EXISTS chat_game ON chat (game, at);`);
   if (!db.prepare('PRAGMA table_info(spins)').all().some(c => c.name === 'gcash')) db.exec('ALTER TABLE spins ADD COLUMN gcash TEXT');
   if (!db.prepare('PRAGMA table_info(games)').all().some(c => c.name === 'ask_gcash')) db.exec('ALTER TABLE games ADD COLUMN ask_gcash INTEGER NOT NULL DEFAULT 1');
@@ -438,6 +439,23 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
   };
 }
 
+// ---- star ratings, shown on the page that lists the apps
+const HOME_SITE = process.env.HOME_SITE || 'https://appsbyedpanferry.duckdns.org';
+const RATED_APPS = ['names-on-wheel'], NEW_PER_NET = 5; // new ratings a day from one network
+const myRating = (app, dev) => dev && db.prepare('SELECT stars FROM ratings WHERE app = ? AND dev = ?').get(app, dev)?.stars || null;
+const ratingOf = app => { const x = db.prepare('SELECT COUNT(*) count, AVG(stars) average FROM ratings WHERE app = ?').get(app); return { count: x.count, average: x.count ? Math.round(x.average * 10) / 10 : null }; };
+const raterOf = req => readToken(cookies(req).rater);
+function rate(b, req, res) { // one rating per browser, which it can change; the cookie works from both of the site's addresses
+  if (!RATED_APPS.includes(b.app) || !Number.isInteger(b.stars) || b.stars < 1 || b.stars > 5) return [400, { error: 'Pick 1 to 5 stars.' }];
+  const known = raterOf(req), dev = known || crypto.randomUUID(), net = sign('rate:' + ipOf(req)), now = Date.now();
+  const had = known && db.prepare('SELECT 1 FROM ratings WHERE app = ? AND dev = ?').get(b.app, dev);
+  if (!had && db.prepare('SELECT COUNT(*) c FROM ratings WHERE app = ? AND net = ? AND at > ?').get(b.app, net, now - 864e5).c >= NEW_PER_NET) return [429, { error: 'Too many ratings from this network today. Try again tomorrow.' }];
+  if (had) run('UPDATE ratings SET stars = ? WHERE app = ? AND dev = ?', b.stars, b.app, dev);
+  else run('INSERT INTO ratings (app, dev, stars, net, at) VALUES (?, ?, ?, ?, ?)', b.app, dev, b.stars, net, now);
+  res.setHeader('Set-Cookie', setCookie(req, 'rater', `${dev}.${sign('dev:' + dev)}`));
+  return [200, { ...ratingOf(b.app), mine: b.stars }];
+}
+
 // ---- all games
 const games = new Map();
 const stored = code => !!db?.prepare('SELECT 1 FROM games WHERE code = ?').get(code);
@@ -481,7 +499,7 @@ const readBody = (req, max) => new Promise((ok, bad) => {
 
 const PAGE = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8').replace('content="stream"', `content="${POLL ? 'poll' : 'stream'}"`).replace('data-db="no"', `data-db="${db ? 'yes' : 'no'}"`);
 // Pictures: the one shown when a link is posted, and the tab and home screen icons.
-const PICTURES = Object.fromEntries(['share.png', 'icon.svg', 'icon-32.png', 'icon-180.png'].map(f => ['/' + f, { type: f.endsWith('.svg') ? 'image/svg+xml' : 'image/png', data: fs.readFileSync(path.join(__dirname, 'public', f)) }]));
+const PICTURES = Object.fromEntries(['share.png', 'icon.svg', 'icon-32.png', 'icon-180.png', 'rate.js'].map(f => ['/' + f, { type: f.endsWith('.js') ? 'text/javascript; charset=utf-8' : f.endsWith('.svg') ? 'image/svg+xml' : 'image/png', data: fs.readFileSync(path.join(__dirname, 'public', f)) }]));
 function securityHeaders(req, res) {
   const nonce = crypto.randomBytes(16).toString('base64');
   const h = {
@@ -544,12 +562,21 @@ async function handle(req, res) {
     if (!game) { send(res, 'missing', {}); return res.end(); }
     return game.stream(req, res, url.searchParams.get('id'), isHost, ip);
   }
+  if (route === '/ratings' || route === '/rate') { // only the app list may read these from another address
+    if (!db) return json(res, 404, { error: 'Not found' });
+    res.setHeader('Vary', 'Origin');
+    if (req.headers.origin === HOME_SITE) { res.setHeader('Access-Control-Allow-Origin', HOME_SITE); res.setHeader('Access-Control-Allow-Credentials', 'true'); }
+    else if (req.headers.origin && req.headers.origin !== site && route === '/rate') return json(res, 403, { error: 'Not allowed from another site.' });
+    if (!allow('rate:' + ip, 60, 1)) return json(res, 429, { error: 'Too many requests. Try again in a moment.' });
+    if (route === '/ratings' && req.method === 'GET') return json(res, 200, Object.fromEntries(RATED_APPS.map(a => [a, { ...ratingOf(a), mine: myRating(a, raterOf(req)) }])));
+  }
   if (req.method !== 'POST') return json(res, 404, { error: 'Not found' });
   if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 403, { error: 'Not allowed from another site.' });
   // Generous, because a whole room can share one Wi-Fi address.
   if (!(route === '/poll' ? allow('poll:' + ip, 600, 250) : allow('post:' + ip, 600, 60))) return json(res, 429, { error: 'Too many requests. Try again in a moment.' });
 
   const b = await readBody(req, route === '/restore' ? 4e6 : route === '/prizes' || route === '/names' ? 20000 : 8000);
+  if (route === '/rate') return json(res, ...rate(b, req, res));
   if (route === '/create') {
     if (!allow('create:' + ip, 10, 1 / 60)) return json(res, 429, { error: 'Too many new games. Try again in a minute.' });
     const pw = typeof b.password === 'string' ? b.password : '';
@@ -590,6 +617,7 @@ const cleanUp = () => { // games in use have a recent used_at
   for (const code of games.keys()) run('UPDATE games SET used_at = ? WHERE code = ?', Date.now(), code);
   run('DELETE FROM games WHERE used_at < ? AND (ends_at IS NULL OR ends_at < ?)', Date.now() - KEEP_DAYS * 864e5, Date.now()); // never before its end time
   run('UPDATE spins SET gcash = NULL WHERE gcash IS NOT NULL AND at <= ?', Date.now() - NUMBER_MS);
+  run('UPDATE ratings SET net = NULL WHERE net IS NOT NULL AND at <= ?', Date.now() - 864e5); // only needed for the daily limit
   games.forEach(g => g.forgetNumbers());
   db?.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get(); // so deleted numbers don't linger in the database's side file
 };
