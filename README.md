@@ -8,7 +8,7 @@ A free live wheel of names. Everyone joins from their own phone, their name land
 
 ## What it does
 
-- **Players on the wheel:** names appear when people join and drop off when they leave.
+- **Players on the wheel:** names appear when people join and drop off when they leave, or the host types them by hand.
 - **Prizes on the wheel:** one recorded spin per device, with a counter for how many times each prize appears.
 - **Separate games:** each has its own code, players' link, QR code and private host link, with an optional host password.
 - **Optional end time:** after it, nobody can join or spin. Results are kept, and the host can reopen the game.

@@ -92,6 +92,7 @@ body:not(.home) h1{padding-right:52px}
 #rows{max-height:316px;overflow:auto;scrollbar-width:thin;scrollbar-color:#23123a40 transparent}#rows:hover,#rows:focus-within{scrollbar-color:#23123a80 transparent}#results ul{margin:0}#endBox{margin:0}#invite .row{justify-content:flex-start}
 #more{border-top:3px solid var(--ink)}#more summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;font-weight:800;cursor:pointer;list-style:none}#more summary::-webkit-details-marker{display:none}#more summary::after{content:'';width:10px;height:10px;margin:0 8px 4px 0;border:solid var(--ink);border-width:0 3px 3px 0;transform:rotate(45deg)}#more[open] summary::after{transform:rotate(225deg);margin-bottom:-4px}#more>div{display:grid;gap:12px;padding-top:6px}
 @media(max-width:760px){#tabs{padding-right:56px}#tabs button{padding:0 4px}}
+#nameBox{display:grid;gap:8px}#nameBox>label{font-weight:800}textarea{font:inherit;line-height:1.6;width:100%;padding:10px 14px;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);resize:vertical;min-height:120px;max-height:60vh;scrollbar-width:thin}
 </style></head><body class="{{body}}">
 <main>
 <section>
@@ -127,10 +128,14 @@ body:not(.home) h1{padding-right:52px}
   <div id="turn" hidden><div id="gBox" class="ask" hidden><input type="tel" id="gcash2" maxlength="20" placeholder="GCash number" aria-label="GCash number" autocomplete="tel" inputmode="tel"><button type="button" class="q" aria-label="About your GCash number" aria-describedby="note2">?</button><span class="note" id="note2" role="tooltip">Only the host sees your number, to send your prize. It’s deleted 7 days after your spin. Never share your MPIN or a one-time code with anyone.</span></div><button id="mySpin" class="go">Spin for a prize</button><p id="turnNote"></p></div>
   <button id="spin" hidden>Spin</button>
   <div class="row" id="sitRow" hidden><label class="check"><input type="checkbox" id="sitout"> Winners sit out later spins</label><button id="reset" hidden>Bring winners back</button></div>
-  <div><h2 id="count">Nobody here yet</h2><ul id="list"></ul></div>
+  <div id="wheelNames" hidden><h2 id="wCount"></h2><ul id="wList"></ul></div>
+  <div id="people"><h2 id="count">Nobody here yet</h2><ul id="list"></ul></div>
   </div>
   <div id="host" class="pane" hidden>
     <fieldset id="modes"><legend>What goes on the wheel?</legend><label><input type="radio" name="mode" id="mPlayers" value="players">Players</label><label><input type="radio" name="mode" id="mPrizes" value="prizes">Prizes</label></fieldset>
+    <fieldset id="source" hidden><legend>Whose names?</legend><label><input type="radio" name="source" id="sLive" value="live">People who join</label><label><input type="radio" name="source" id="sHand" value="hand">Names I type</label></fieldset>
+    <form id="nameBox" hidden><label for="names">Names, one on each line</label><textarea id="names" rows="8" spellcheck="false" autocomplete="off" placeholder="Ana&#10;Ben&#10;Carlo"></textarea>
+      <div class="row"><button id="saveNames">Save names</button><span id="nCount"></span></div></form>
     <form id="prizeBox" hidden><h3>Prizes, and how many times each is on the wheel</h3><div id="rows"></div>
       <div class="row"><button type="button" id="addPrize">Add a prize</button><span id="slices"></span></div>
       <label class="check"><input type="checkbox" id="oneEach"> Each win takes one copy off the wheel</label>
@@ -215,11 +220,13 @@ function paintFace(names, px, r) {
     g.fillText(name, r * .94, 0); g.restore();
   });
 }
+// Who is on the wheel in players mode: the host's typed names, or whoever has joined.
+const entries = () => st.byHand ? st.names : st.players;
 function draw() {
   const c = $('wheel'), px = Math.round(c.clientWidth * (devicePixelRatio || 1));
   if (!px) return;
   if (c.width !== px) c.width = c.height = px;
-  const names = spinning ? spinning.names : st.mode === 'prizes' ? landed || st.prizes : st.players.filter(p => !p.out).map(p => p.name);
+  const names = spinning ? spinning.names : st.mode === 'prizes' ? landed || st.prizes : entries().filter(p => !p.out).map(p => p.name);
   const g = c.getContext('2d'), R = px / 2, r = R * .93;
   g.clearRect(0, 0, px, px); g.save(); g.translate(R, R);
   g.fillStyle = '#23123a'; g.beginPath(); g.arc(0, 0, R, 0, TAU); g.fill();
@@ -280,13 +287,18 @@ $('tabs').onkeydown = e => {
   e.preventDefault(); openTab(list.at(n % list.length)); $('t-' + tab).focus();
 };
 // End times are typed and shown in this device's own time zone.
-let endDirty = false;
+let endDirty = false, namesDirty = false, shownNames = '';
+const typedNames = () => $('names').value.split('\n').map(x => x.trim()).filter(Boolean);
+function countNames() {
+  const n = typedNames().length;
+  $('nCount').textContent = `${n} of 100 names`; $('saveNames').disabled = !namesDirty || !!st.spin || n > 100;
+}
 const localTime = t => { const d = new Date(t); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); };
 const whenText = t => new Date(t).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...(new Date(t).getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) });
 const typedTime = id => { const t = new Date($(id).value).getTime(); return Number.isNaN(t) ? null : t; };
 function render() {
   showTabs();
-  const prize = st.mode === 'prizes', live = st.players, on = live.filter(p => !p.out), b = $('banner'), w = st.lastWinner;
+  const prize = st.mode === 'prizes', live = st.players, hand = !prize && !!st.byHand, on = entries().filter(p => !p.out), b = $('banner'), w = st.lastWinner;
   if (st.spin) { if (spinning?.id !== st.spin.id) animate(st.spin); }
   else {
     if (spinning) { cancelAnimationFrame(raf); rot = -Math.PI / 2 - (spinning.index + spinning.jitter) * TAU / spinning.names.length; landed = spinning.names; spinning = null; }
@@ -295,13 +307,16 @@ function render() {
   }
   b.className = !st.spin && w ? 'win' : '';
   b.textContent = st.over && !st.spin && !w ? 'This game has ended' : st.spin ? (st.spin.by ? `${st.spin.by} is spinning…` : 'Spinning…')
-    : prize ? (w ? `${w.name} got: ${w.prize}` : st.prizes.length ? 'One spin each' : 'All the prizes are gone') : w ? (w.left ? `${w.name} won, but left. Spin again!` : w.pid === me?.pid ? `You win, ${w.name}!` : `${w.name} wins!`)
-    : on.length > 1 ? 'Ready to spin' : 'Waiting for players';
+    : prize ? (w ? `${w.name} got: ${w.prize}` : st.prizes.length ? 'One spin each' : 'All the prizes are gone') : w ? (w.left ? `${w.name} won, but left. Spin again!` : me && w.pid === me.pid ? `You win, ${w.name}!` : `${w.name} wins!`)
+    : on.length > 1 ? 'Ready to spin' : hand ? 'Waiting for names' : 'Waiting for players';
+  $('wheelNames').hidden = !hand; $('people').hidden = hand && !live.length;
+  $('wCount').textContent = st.names?.length ? `${on.length} ${on.length === 1 ? 'name' : 'names'} on the wheel` : 'No names on the wheel yet';
+  $('wList').replaceChildren(...(hand ? st.names : []).map(p => { const li = document.createElement('li'); li.textContent = p.name; if (p.out) li.className = 'out'; return li; }));
   $('count').textContent = live.length ? `${live.length} here now` : 'Nobody here yet';
   $('list').replaceChildren(...live.map(p => {
     const li = document.createElement('li');
     li.textContent = p.name + (p.pid === me?.pid ? ' (you)' : '');
-    li.className = (p.pid === me?.pid ? 'me ' : '') + (p.out ? 'out' : '');
+    li.className = (p.pid === me?.pid ? 'me ' : '') + (p.out && !hand ? 'out' : '');
     if (host) { const x = document.createElement('button'); x.textContent = '×'; x.ariaLabel = `Remove ${p.name}`; x.onclick = () => act('/kick', { pid: p.pid }); li.append(x); }
     return li;
   }));
@@ -312,9 +327,9 @@ function render() {
   if (!endDirty) $('endAt').value = st.endsAt ? localTime(st.endsAt) : '';
   $('noEnd').hidden = !st.endsAt; $('saveEnd').disabled = !endDirty || !$('endAt').value;
   $('join').hidden = !!me || !!st.over; $('joined').hidden = !me; $('me').textContent = me?.name || '';
-  $('as').textContent = prize ? "You're playing as" : "You're on the wheel as";
-  $('bye').textContent = prize ? '' : 'Close this page and your name drops off.';
-  document.querySelector('#join button.main').textContent = prize ? 'Join to spin' : 'Join the wheel';
+  $('as').textContent = hand ? "You're here as" : prize ? "You're playing as" : "You're on the wheel as";
+  $('bye').textContent = prize || hand ? '' : 'Close this page and your name drops off.';
+  document.querySelector('#join button.main').textContent = prize ? 'Join to spin' : hand ? 'Join to chat' : 'Join the wheel';
   $('gField').hidden = !prize || !st.askGcash; $('askRow').hidden = !prize; $('ask').checked = !!st.askGcash; $('gBox').hidden = !st.needGcash;
   // Prize mode: my turn, and everyone's results.
   const done = st.records.filter(x => x.rid !== st.spin?.rid), mine = st.mine, busy = mine && mine.rid === st.spin?.rid;
@@ -352,9 +367,15 @@ function render() {
     }
     $('oneEach').checked = st.host.oneEach;
   }
-  $('savePrizes').disabled = !dirty || !!st.spin; $('t-host').textContent = dirty || endDirty ? 'Setup •' : 'Setup';
+  $('source').hidden = prize; $('source').disabled = !!st.spin; $('nameBox').hidden = !hand; $(st.byHand ? 'sHand' : 'sLive').checked = true;
+  if (st.host && !namesDirty) {
+    const text = (st.host.names || []).join('\n');
+    if (text !== shownNames) $('names').value = shownNames = text;
+  }
+  countNames();
+  $('savePrizes').disabled = !dirty || !!st.spin; $('t-host').textContent = dirty || namesDirty || endDirty ? 'Setup •' : 'Setup';
   $('spin').disabled = !!st.over || !!st.spin || on.length < 2;
-  $('sitout').checked = !!st.sitOut; $('reset').hidden = !live.some(p => p.out);
+  $('sitout').checked = !!st.sitOut; $('reset').hidden = !entries().some(p => p.out);
 }
 
 // This page keeps the host's copy of the results. If the server restarted, hand it back.
@@ -540,6 +561,13 @@ const setEnd = at => post('/ends', { host, at }).then(() => { endDirty = false; 
 $('endBox').onsubmit = e => { e.preventDefault(); const at = typedTime('endAt'); if (at) setEnd(at); };
 $('noEnd').onclick = () => setEnd(null);
 $('mySpin').onclick = () => { $('mySpin').disabled = true; act('/prize-spin', { id: me.id, gcash: st.needGcash ? $('gcash2').value : undefined }).then(() => render()); };
+$('source').onchange = e => act('/source', { byHand: e.target.value === 'hand' });
+$('names').oninput = () => { namesDirty = true; $('t-host').textContent = 'Setup •'; countNames(); };
+$('nameBox').onsubmit = async e => {
+  e.preventDefault();
+  const sent = $('names').value;
+  try { await post('/names', { host, names: typedNames() }); if ($('names').value === sent) { namesDirty = false; shownNames = typedNames().join('\n'); if (st.host) st.host.names = typedNames(); } fail(); countNames(); hurry(); } catch (x) { x.locked ? relock() : fail(x); }
+};
 $('modes').onchange = e => act('/mode', { mode: e.target.value });
 $('prizeBox').oninput = edited;
 $('prizeBox').onsubmit = async e => {

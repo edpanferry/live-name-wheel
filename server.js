@@ -40,6 +40,8 @@ const scrypt = (pw, salt) => new Promise((ok, bad) => crypto.scrypt(pw.normalize
 const hashPassword = async pw => { const salt = crypto.randomBytes(16).toString('hex'); return `${salt}:${await scrypt(pw, salt)}`; };
 const PASS_MS = 864e5;
 const clean = (v, n) => [...String(v ?? '').replace(/[\p{C}\s]+/gu, ' ').trim()].slice(0, n).join('').trim();
+// Names the host types. The same name twice means two slices.
+const cleanNames = a => (Array.isArray(a) ? a : []).map(x => clean(x, 24)).filter(Boolean);
 const cleanPrizes = a => (Array.isArray(a) ? a : []).map(x => clean(x, 24)).filter(Boolean).slice(0, MAX_SLICES);
 // A Philippine mobile number as 09XXXXXXXXX, however it was typed; '' when it isn't one.
 const cleanGcash = v => { const m = /^(?:\+?63|0)?(9\d{9})$/.exec(typeof v === 'string' ? v.slice(0, 40).replace(/[\s().-]/g, '') : ''); return m ? '0' + m[1] : ''; };
@@ -115,6 +117,8 @@ if (process.env.DB_FILE) {
   if (!db.prepare('PRAGMA table_info(games)').all().some(c => c.name === 'ask_gcash')) db.exec('ALTER TABLE games ADD COLUMN ask_gcash INTEGER NOT NULL DEFAULT 1');
   if (!db.prepare('PRAGMA table_info(games)').all().some(c => c.name === 'pass')) db.exec('ALTER TABLE games ADD COLUMN pass TEXT');
   if (!db.prepare('PRAGMA table_info(games)').all().some(c => c.name === 'ends_at')) db.exec('ALTER TABLE games ADD COLUMN ends_at INTEGER'); // empty = never ends
+  if (!db.prepare('PRAGMA table_info(games)').all().some(c => c.name === 'names')) db.exec('ALTER TABLE games ADD COLUMN names TEXT'); // what the host typed
+  if (!db.prepare('PRAGMA table_info(games)').all().some(c => c.name === 'by_hand')) db.exec('ALTER TABLE games ADD COLUMN by_hand INTEGER NOT NULL DEFAULT 0');
   loadNumberKey();
   for (const x of db.prepare("SELECT game, dev, rid, gcash FROM spins WHERE gcash IS NOT NULL AND gcash NOT LIKE 'v1:%'").all()) // saved before numbers were encrypted
     db.prepare('UPDATE spins SET gcash = ? WHERE game = ? AND dev = ?').run(lock(x.game, x), x.game, x.dev);
@@ -127,13 +131,14 @@ function makeGame(code, pass = null, endsAt = null) { // pass: the host password
   const streams = new Map(); // open connections -> { host, p, ip }
   const records = new Map(); // device -> { rid, name, prize, at, dev, net, gcash }: one prize spin each, kept after leaving
   const kicked = new Set();
+  let byHand = false, names = []; // players mode: the host's typed names [{ name, out }] instead of whoever has joined
   let mode = 'players', prizes = [...EXAMPLES], oneEach = false, sitOut = false, askGcash = true, epoch = null; // epoch null = nothing set yet
   let spin = null, lastWinner = null, chat = [], hostSeen = 0, usedAt = Date.now(), toldOver = false;
   const over = () => endsAt !== null && Date.now() >= endsAt; // nothing is deleted: the host can still look, and reopen it
 
   const saved = db?.prepare('SELECT * FROM games WHERE code = ?').get(code);
   if (saved) {
-    ({ mode, epoch } = saved); oneEach = !!saved.one_each; sitOut = !!saved.sit_out; askGcash = !!saved.ask_gcash; pass = saved.pass || null; endsAt = saved.ends_at ?? null; prizes = JSON.parse(saved.prizes);
+    ({ mode, epoch } = saved); oneEach = !!saved.one_each; sitOut = !!saved.sit_out; askGcash = !!saved.ask_gcash; pass = saved.pass || null; endsAt = saved.ends_at ?? null; prizes = JSON.parse(saved.prizes); byHand = !!saved.by_hand; names = JSON.parse(saved.names || '[]');
     for (const q of db.prepare('SELECT rid, name, prize, at, dev, net, gcash FROM spins WHERE game = ? ORDER BY at').all(code)) records.set(q.dev, { ...q, gcash: numberOld(q) ? '' : unlock(code, q) });
     chat = db.prepare('SELECT id, pid, name, host, text, at FROM chat WHERE game = ? ORDER BY at DESC, rowid DESC LIMIT ?').all(code, CHAT_KEEP).reverse().map(q => ({ ...q, host: !!q.host }));
     run('UPDATE games SET used_at = ? WHERE code = ?', usedAt, code);
@@ -141,7 +146,7 @@ function makeGame(code, pass = null, endsAt = null) { // pass: the host password
 
   const save = () => {
     epoch ||= crypto.randomUUID();
-    run('UPDATE games SET epoch = ?, mode = ?, one_each = ?, sit_out = ?, prizes = ?, used_at = ?, ask_gcash = ?, ends_at = ? WHERE code = ?', epoch, mode, +oneEach, +sitOut, JSON.stringify(prizes), Date.now(), +askGcash, endsAt, code);
+    run('UPDATE games SET epoch = ?, mode = ?, one_each = ?, sit_out = ?, prizes = ?, used_at = ?, ask_gcash = ?, ends_at = ?, by_hand = ?, names = ? WHERE code = ?', epoch, mode, +oneEach, +sitOut, JSON.stringify(prizes), Date.now(), +askGcash, endsAt, +byHand, JSON.stringify(names), code);
   };
   function addRecord(x) {
     // Game and device are the primary key, so the database itself refuses a second spin.
@@ -151,6 +156,7 @@ function makeGame(code, pass = null, endsAt = null) { // pass: the host password
   const removeRecord = dev => { run('DELETE FROM spins WHERE game = ? AND dev = ?', code, dev); records.delete(dev); };
 
   const active = () => [...players.values()].filter(p => p.live);
+  const onWheel = () => (byHand ? names : active()).filter(p => !p.out);
   const hostOpen = () => Date.now() - hostSeen < 12000 || [...streams.values()].some(m => m.host);
   function prizesLeft() {
     const left = [...prizes];
@@ -166,14 +172,14 @@ function makeGame(code, pass = null, endsAt = null) { // pass: the host password
   const state = () => ({
     players: active().map(p => ({ pid: p.pid, name: p.name, out: p.out })),
     spin: spin && { id: spin.id, names: spin.names, index: spin.index, jitter: spin.jitter, by: spin.by, rid: spin.rid, ms: SPIN_MS, elapsed: Date.now() - spin.at },
-    lastWinner, sitOut, askGcash, endsAt, over: over(), mode, prizes: prizesLeft(), hostHere: !!db || hostOpen(), spins: records.size,
+    lastWinner, sitOut, askGcash, endsAt, over: over(), mode, byHand, names: byHand && mode === 'players' ? names : [], prizes: prizesLeft(), hostHere: !!db || hostOpen(), spins: records.size,
     records: [...records.values()].slice(-30).map(x => ({ rid: x.rid, name: x.name, prize: x.prize }))
   });
   const personal = m => {
     const x = m.p && records.get(m.p.dev);
     // GCash numbers leave the server only inside `host`.
     return { needGcash: askGcash && !!m.p && !x && !m.p.gcash, mine: x ? { rid: x.rid, name: x.name, prize: x.prize } : null,
-      host: m.host ? { saved: !!db, guarded: !!pass, epoch, mode, prizes, oneEach, askGcash, endsAt, records: [...records.values()].map(q => q.gcash && numberOld(q) ? { ...q, gcash: '' } : q) } : undefined };
+      host: m.host ? { saved: !!db, guarded: !!pass, epoch, mode, prizes, oneEach, askGcash, endsAt, byHand, names: names.map(x => x.name), records: [...records.values()].map(q => q.gcash && numberOld(q) ? { ...q, gcash: '' } : q) } : undefined };
   };
 
   // What happened lately, for pages that check in. `n` numbers every change.
@@ -231,14 +237,14 @@ function makeGame(code, pass = null, endsAt = null) { // pass: the host password
   }
   // Each of these returns why it was refused, or nothing when it worked.
   function spinPlayers() {
-    const on = active().filter(p => !p.out);
+    const on = onWheel(), typed = byHand;
     if (over()) return OVER;
     if (mode === 'prizes') return 'Players spin for themselves in this mode.';
     if (spin || on.length < 2) return 'Two or more names are needed.';
     const index = crypto.randomInt(on.length), winner = on[index];
     land(on.map(p => p.name), index, {}, () => {
-      if (sitOut) winner.out = true;
-      return { name: winner.name, pid: winner.pid, left: !active().includes(winner) };
+      if (sitOut) { winner.out = true; if (typed) save(); }
+      return typed ? { name: winner.name } : { name: winner.name, pid: winner.pid, left: !active().includes(winner) };
     });
   }
   function spinPrize(p, number) {
@@ -310,6 +316,7 @@ function makeGame(code, pass = null, endsAt = null) { // pass: the host password
     '/chat': (b, res, isHost) => reply(res, say(players.get(b.id), isHost, b.text)),
     '/react': (b, res, isHost) => { const why = react(players.get(b.id), isHost, b.emoji, b.tag); reply(res, why, why === 'slow' ? 429 : 409); }
   };
+  const allBack = () => { for (const p of [...players.values(), ...names]) p.out = false; };
   const settle = (res, change) => { // changes that must not happen under a turning wheel
     if (spin) return reply(res, 'Wait for this spin to finish.');
     const why = change();
@@ -326,6 +333,13 @@ function makeGame(code, pass = null, endsAt = null) { // pass: the host password
       if (b.prizes.length > MAX_SLICES) return `The wheel holds up to ${MAX_SLICES} slices.`;
       prizes = list; oneEach = !!b.oneEach;
     }),
+    '/source': (b, res) => settle(res, () => { byHand = !!b.byHand; }),
+    '/names': (b, res) => settle(res, () => {
+      const list = cleanNames(b.names), was = names.filter(x => x.out);
+      if (list.length > MAX_SLICES) return `The wheel holds up to ${MAX_SLICES} names.`;
+      // Winners sitting out stay out when the list is edited.
+      names = list.map(name => { const i = was.findIndex(x => x.name === name); return { name, out: i >= 0 && !!was.splice(i, 1) }; });
+    }),
     '/respin': (b, res) => settle(res, () => { for (const [d, x] of records) if (x.rid === b.rid) removeRecord(d); }),
     '/clear': (b, res) => settle(res, () => { for (const d of [...records.keys()]) removeRecord(d); }),
     '/restore': (b, res) => { // the host's page hands back its copy after a restart
@@ -334,6 +348,7 @@ function makeGame(code, pass = null, endsAt = null) { // pass: the host password
         epoch = clean(b.epoch, 40); mode = b.mode === 'prizes' ? 'prizes' : 'players'; oneEach = !!b.oneEach; askGcash = b.askGcash !== false;
         if (Number.isFinite(b.endsAt)) endsAt = b.endsAt;
         if (list.length) prizes = list;
+        byHand = !!b.byHand; names = cleanNames(b.names).slice(0, MAX_SLICES).map(name => ({ name, out: false }));
       }
       for (const x of Array.isArray(b.records) ? b.records : [])
         if (x?.dev && !records.has(String(x.dev))) addRecord({ rid: String(x.rid), name: clean(x.name, 24), prize: clean(x.prize, 24), at: Math.min(+x.at || 0, Date.now()), dev: String(x.dev), net: String(x.net), gcash: numberOld({ at: +x.at || 0 }) ? '' : cleanGcash(x.gcash) });
@@ -345,8 +360,8 @@ function makeGame(code, pass = null, endsAt = null) { // pass: the host password
       if (at === undefined) return reply(res, BAD_END, 400);
       endsAt = at; toldOver = false; save(); broadcast(); reply(res);
     },
-    '/sitout': (b, res) => { sitOut = !!b.on; if (!sitOut) players.forEach(p => p.out = false); save(); broadcast(); reply(res); },
-    '/reset': (b, res) => { players.forEach(p => p.out = false); broadcast(); reply(res); },
+    '/sitout': (b, res) => { sitOut = !!b.on; if (!sitOut) allBack(); save(); broadcast(); reply(res); },
+    '/reset': (b, res) => { allBack(); save(); broadcast(); reply(res); },
     '/chat-delete': (b, res) => { chat = chat.filter(m => m.id !== b.mid); run('DELETE FROM chat WHERE id = ? AND game = ?', String(b.mid), code); tell('chats', chat); reply(res); },
     '/chat-clear': (b, res) => { chat = []; run('DELETE FROM chat WHERE game = ?', code); tell('chats', chat); reply(res); },
     '/kick': (b, res) => {
@@ -444,7 +459,7 @@ const seoTags = site => `<link rel="canonical" href="${site}/">\n<script type="a
 const CRAWL = {
   '/robots.txt': ['text/plain', site => `User-agent: *\nAllow: /\n\nSitemap: ${site}/sitemap.xml\n`],
   '/sitemap.xml': ['application/xml', site => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${site}/</loc></url>\n</urlset>\n`],
-  '/llms.txt': ['text/plain', site => `# Names on Wheel\n\n> ${ABOUT}\n\n- Create a game at ${site}/ and share its link or QR code. Players only type a name.\n- Players mode: names appear when people join and drop off when they leave.\n- Prizes mode: one recorded spin per device, and each prize can appear several times.\n- Live chat, emoji reactions and an optional host password.\n- Up to ${MAX_PLAYERS} players and ${MAX_SLICES} slices in a game.\n- Free, with no account or download.\n\nMade by Ferry Edpan, a full-stack web developer in the Philippines: https://edpanferry.com/\nMore apps: https://appsbyedpanferry.duckdns.org/\n`]
+  '/llms.txt': ['text/plain', site => `# Names on Wheel\n\n> ${ABOUT}\n\n- Create a game at ${site}/ and share its link or QR code. Players only type a name.\n- Players mode: names appear when people join and drop off when they leave, or the host types the names.\n- Prizes mode: one recorded spin per device, and each prize can appear several times.\n- Live chat, emoji reactions and an optional host password.\n- Up to ${MAX_PLAYERS} players and ${MAX_SLICES} slices in a game.\n- Free, with no account or download.\n\nMade by Ferry Edpan, a full-stack web developer in the Philippines: https://edpanferry.com/\nMore apps: https://appsbyedpanferry.duckdns.org/\n`]
 };
 
 async function handle(req, res) {
@@ -490,7 +505,7 @@ async function handle(req, res) {
   // Generous, because a whole room can share one Wi-Fi address.
   if (!(route === '/poll' ? allow('poll:' + ip, 600, 250) : allow('post:' + ip, 600, 60))) return json(res, 429, { error: 'Too many requests. Try again in a moment.' });
 
-  const b = await readBody(req, route === '/restore' ? 4e6 : route === '/prizes' ? 20000 : 8000);
+  const b = await readBody(req, route === '/restore' ? 4e6 : route === '/prizes' || route === '/names' ? 20000 : 8000);
   if (route === '/create') {
     if (!allow('create:' + ip, 10, 1 / 60)) return json(res, 429, { error: 'Too many new games. Try again in a minute.' });
     const pw = typeof b.password === 'string' ? b.password : '';
