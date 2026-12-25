@@ -141,7 +141,7 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
   const kicked = new Set();
   let spinMs = null;
   let byHand = false, names = []; // players mode: the host's typed names [{ name, out, dev? }] instead of whoever has joined
-  let mode = 'players', prizes = [...EXAMPLES], oneEach = false, sitOut = false, askGcash = true, epoch = null; // epoch null = nothing set yet
+  let mode = 'players', prizes = [...EXAMPLES], oneEach = false, sitOut = false, askGcash = false, epoch = null; // epoch null = nothing set yet
   let spin = null, lastWinner = null, chat = [], hostSeen = 0, usedAt = Date.now(), toldOver = false;
   const over = () => endsAt !== null && Date.now() >= endsAt; // nothing is deleted: the host can still look, and reopen it
 
@@ -151,7 +151,7 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
     for (const q of db.prepare('SELECT rid, name, prize, at, dev, net, gcash FROM spins WHERE game = ? ORDER BY at').all(code)) records.set(q.dev, { ...q, gcash: numberOld(q) ? '' : unlock(code, q) });
     chat = db.prepare('SELECT id, pid, name, host, text, at FROM chat WHERE game = ? ORDER BY at DESC, rowid DESC LIMIT ?').all(code, CHAT_KEEP).reverse().map(q => ({ ...q, host: !!q.host }));
     run('UPDATE games SET used_at = ? WHERE code = ?', usedAt, code);
-  } else run('INSERT INTO games (code, epoch, mode, one_each, sit_out, prizes, created_at, used_at, pass, ends_at, ends_tz) VALUES (?, NULL, ?, 0, 0, ?, ?, ?, ?, ?, ?)', code, mode, JSON.stringify(prizes), usedAt, usedAt, pass, endsAt, zone);
+  } else run('INSERT INTO games (code, epoch, mode, one_each, sit_out, prizes, created_at, used_at, pass, ends_at, ends_tz, ask_gcash) VALUES (?, NULL, ?, 0, 0, ?, ?, ?, ?, ?, ?, 0)', code, mode, JSON.stringify(prizes), usedAt, usedAt, pass, endsAt, zone);
 
   const save = () => {
     epoch ||= crypto.randomUUID();
@@ -380,7 +380,7 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
     '/restore': (b, res) => { // the host's page hands back its copy after a restart
       const list = cleanPrizes(b.prizes);
       if (!epoch && b.epoch) {
-        epoch = clean(b.epoch, 40); mode = b.mode === 'prizes' ? 'prizes' : 'players'; oneEach = !!b.oneEach; askGcash = b.askGcash !== false;
+        epoch = clean(b.epoch, 40); mode = b.mode === 'prizes' ? 'prizes' : 'players'; oneEach = !!b.oneEach; askGcash = b.askGcash !== false; // copies from before this was a choice had it on
         if (Number.isFinite(b.endsAt)) endsAt = b.endsAt;
         if (list.length) prizes = list;
         spinMs = cleanSpin(b.spinMs); byHand = !!b.byHand; names = cleanNames(b.names).slice(0, MAX_SLICES).map(name => ({ name, out: false }));

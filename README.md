@@ -17,7 +17,7 @@ A free live wheel of names. Everyone joins from their own phone, their name land
 - **Spin length:** the host picks 2 to 30 seconds.
 - **Optional end time, with a live countdown:** after it, nobody can join or spin. Results are kept, and the host can reopen the game.
 - **Live chat and emoji reactions**, both rate limited.
-- **Optional GCash numbers** for sending prizes. Only the host sees them.
+- **Optional GCash numbers** for sending prizes, off unless the host turns them on. Only the host sees them.
 
 ## Run it
 
