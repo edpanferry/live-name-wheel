@@ -11,8 +11,8 @@ const POLL = process.env.LIVE === 'poll';
 const SPIN_MS = 6500;      // how long the wheel turns, unless the host sets it
 const GRACE_MS = 3000;     // a page reload within this time keeps your place
 const SILENT_MS = 90000;   // nothing heard for this long (phone asleep, wifi gone) = left
-const MAX_PLAYERS = 100, CHAT_KEEP = 100, MAX_GAMES = 5000;
-const MAX_SLICES = 100;    // names are still readable on a computer at this many
+const MAX_PLAYERS = 500, CHAT_KEEP = 100, MAX_GAMES = 5000;
+const MAX_SLICES = 500;    // past about 150, the page shows the name under the pin instead of one on every slice
 const KEEP_DAYS = 60;      // unused games are deleted after this
 const NUMBER_MS = 7 * 864e5; // GCash numbers are deleted this long after the spin
 const OVER = 'This game has ended.';
@@ -52,6 +52,7 @@ const cleanSpin = v => Number.isFinite(v) && v >= 2000 && v <= 30000 ? Math.roun
 // The end time in link previews is written in the host's own time zone, always with its name.
 const cleanZone = z => { try { return typeof z === 'string' && z.length <= 64 && new Intl.DateTimeFormat('en-US', { timeZone: z }).resolvedOptions().timeZone || null; } catch { return null; } };
 const endText = (t, zone) => new Intl.DateTimeFormat('en-US', { timeZone: zone || 'Asia/Manila', weekday: 'short', month: 'short', day: 'numeric', year: t - Date.now() > 300 * 864e5 ? 'numeric' : undefined, hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(t).replace(/\u202f/g, ' ');
+const cleanLimit = v => v === null || v === undefined || v === '' ? null : Number.isInteger(v) && v >= 1 && v <= MAX_PLAYERS ? v : undefined; // the host's own limit of people
 const BAD_END = 'Pick an end time from now up to a year ahead.';
 const NEED_GCASH = 'Type your GCash number, like 0917 123 4567.';
 const cleanCode = v => { const c = String(v ?? '').toUpperCase(); return /^[A-Z0-9]{5}$/.test(c) ? c : ''; };
@@ -127,6 +128,7 @@ if (process.env.DB_FILE) {
   if (!db.prepare('PRAGMA table_info(games)').all().some(c => c.name === 'by_hand')) db.exec('ALTER TABLE games ADD COLUMN by_hand INTEGER NOT NULL DEFAULT 0');
   if (!db.prepare('PRAGMA table_info(games)').all().some(c => c.name === 'spin_ms')) db.exec('ALTER TABLE games ADD COLUMN spin_ms INTEGER'); // empty = the usual length
   if (!db.prepare('PRAGMA table_info(games)').all().some(c => c.name === 'ends_tz')) db.exec('ALTER TABLE games ADD COLUMN ends_tz TEXT'); // the host's time zone
+  if (!db.prepare('PRAGMA table_info(games)').all().some(c => c.name === 'max_people')) db.exec('ALTER TABLE games ADD COLUMN max_people INTEGER'); // empty = the usual maximum
   loadNumberKey();
   for (const x of db.prepare("SELECT game, dev, rid, gcash FROM spins WHERE gcash IS NOT NULL AND gcash NOT LIKE 'v1:%'").all()) // saved before numbers were encrypted
     db.prepare('UPDATE spins SET gcash = ? WHERE game = ? AND dev = ?').run(lock(x.game, x), x.game, x.dev);
@@ -139,7 +141,7 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
   const streams = new Map(); // open connections -> { host, p, ip }
   const records = new Map(); // device -> { rid, name, prize, at, dev, net, gcash }: one prize spin each, kept after leaving
   const kicked = new Set();
-  let spinMs = null;
+  let spinMs = null, limit = null;
   let byHand = false, names = []; // players mode: the host's typed names [{ name, out, dev? }] instead of whoever has joined
   let mode = 'players', prizes = [...EXAMPLES], oneEach = false, sitOut = false, askGcash = false, epoch = null; // epoch null = nothing set yet
   let spin = null, lastWinner = null, chat = [], hostSeen = 0, usedAt = Date.now(), toldOver = false;
@@ -147,7 +149,7 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
 
   const saved = db?.prepare('SELECT * FROM games WHERE code = ?').get(code);
   if (saved) {
-    ({ mode, epoch } = saved); oneEach = !!saved.one_each; sitOut = !!saved.sit_out; askGcash = !!saved.ask_gcash; pass = saved.pass || null; endsAt = saved.ends_at ?? null; zone = saved.ends_tz || null; prizes = JSON.parse(saved.prizes); byHand = !!saved.by_hand; spinMs = cleanSpin(saved.spin_ms); names = JSON.parse(saved.names || '[]');
+    ({ mode, epoch } = saved); oneEach = !!saved.one_each; sitOut = !!saved.sit_out; askGcash = !!saved.ask_gcash; pass = saved.pass || null; endsAt = saved.ends_at ?? null; zone = saved.ends_tz || null; prizes = JSON.parse(saved.prizes); byHand = !!saved.by_hand; spinMs = cleanSpin(saved.spin_ms); limit = cleanLimit(saved.max_people) || null; names = JSON.parse(saved.names || '[]');
     for (const q of db.prepare('SELECT rid, name, prize, at, dev, net, gcash FROM spins WHERE game = ? ORDER BY at').all(code)) records.set(q.dev, { ...q, gcash: numberOld(q) ? '' : unlock(code, q) });
     chat = db.prepare('SELECT id, pid, name, host, text, at FROM chat WHERE game = ? ORDER BY at DESC, rowid DESC LIMIT ?').all(code, CHAT_KEEP).reverse().map(q => ({ ...q, host: !!q.host }));
     run('UPDATE games SET used_at = ? WHERE code = ?', usedAt, code);
@@ -155,7 +157,7 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
 
   const save = () => {
     epoch ||= crypto.randomUUID();
-    run('UPDATE games SET epoch = ?, mode = ?, one_each = ?, sit_out = ?, prizes = ?, used_at = ?, ask_gcash = ?, ends_at = ?, by_hand = ?, names = ?, spin_ms = ?, ends_tz = ? WHERE code = ?', epoch, mode, +oneEach, +sitOut, JSON.stringify(prizes), Date.now(), +askGcash, endsAt, +byHand, JSON.stringify(names), spinMs, zone, code);
+    run('UPDATE games SET epoch = ?, mode = ?, one_each = ?, sit_out = ?, prizes = ?, used_at = ?, ask_gcash = ?, ends_at = ?, by_hand = ?, names = ?, spin_ms = ?, ends_tz = ?, max_people = ? WHERE code = ?', epoch, mode, +oneEach, +sitOut, JSON.stringify(prizes), Date.now(), +askGcash, endsAt, +byHand, JSON.stringify(names), spinMs, zone, limit, code);
   };
   function addRecord(x) {
     // Game and device are the primary key, so the database itself refuses a second spin.
@@ -181,7 +183,7 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
   const state = () => ({
     players: active().map(p => ({ pid: p.pid, name: p.name, out: p.out })),
     spin: spin && { id: spin.id, names: spin.names, index: spin.index, jitter: spin.jitter, by: spin.by, rid: spin.rid, ms: spin.ms, elapsed: Date.now() - spin.at },
-    lastWinner, sitOut, askGcash, endsAt, endsIn: endsAt && Math.max(0, endsAt - Date.now()), over: over(), mode, byHand, spinMs: spinMs || SPIN_MS, names: byHand && mode === 'players' ? names.map(x => ({ name: x.name, out: x.out })) : [], prizes: prizesLeft(), hostHere: !!db || hostOpen(), spins: records.size,
+    lastWinner, sitOut, askGcash, endsAt, endsIn: endsAt && Math.max(0, endsAt - Date.now()), over: over(), mode, byHand, spinMs: spinMs || SPIN_MS, limit, names: byHand && mode === 'players' ? names.map(x => ({ name: x.name, out: x.out })) : [], prizes: prizesLeft(), hostHere: !!db || hostOpen(), spins: records.size,
     records: [...records.values()].slice(-30).map(x => ({ rid: x.rid, name: x.name, prize: x.prize }))
   });
   // A typed-names wheel: players ask to go on it, and the host accepts or ignores. `dev` ties an accepted name to its player and never leaves the server.
@@ -207,7 +209,7 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
     const x = m.p && records.get(m.p.dev);
     // GCash numbers leave the server only inside `host`.
     return { asked: m.p && asking() ? onList(m.p) ? 'in' : m.p.ask || 'can' : null, listedAs: m.p && asking() ? names.find(x => x.dev === m.p.dev)?.name : undefined, needGcash: askGcash && !!m.p && !x && !m.p.gcash, mine: x ? { rid: x.rid, name: x.name, prize: x.prize } : null,
-      host: m.host ? { saved: !!db, guarded: !!pass, epoch, mode, prizes, oneEach, askGcash, endsAt, byHand, spinMs, names: names.map(x => x.name), asks: asking() ? active().filter(p => p.ask === 'waiting').map(p => ({ pid: p.pid, name: p.name })) : [], records: [...records.values()].map(q => q.gcash && numberOld(q) ? { ...q, gcash: '' } : q) } : undefined };
+      host: m.host ? { saved: !!db, guarded: !!pass, epoch, mode, prizes, oneEach, askGcash, endsAt, byHand, spinMs, limit, names: names.map(x => x.name), asks: asking() ? active().filter(p => p.ask === 'waiting').map(p => ({ pid: p.pid, name: p.name })) : [], records: [...records.values()].map(q => q.gcash && numberOld(q) ? { ...q, gcash: '' } : q) } : undefined };
   };
 
   // What happened lately, for pages that check in. `n` numbers every change.
@@ -316,7 +318,7 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
   }
   function join(req, res, b) {
     if (over()) return json(res, 409, { error: OVER });
-    if (players.size >= MAX_PLAYERS) return json(res, 409, { error: 'This game is full.' });
+    if (players.size >= (limit || MAX_PLAYERS)) return json(res, 409, { error: 'This game is full.' });
     const base = clean(b.name, 18);
     if (!base) return json(res, 400, { error: 'Type a name first.' });
     const used = new Set(['host', ...[...players.values()].map(p => p.name.toLowerCase())]); // nobody can pose as the host
@@ -383,7 +385,7 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
         epoch = clean(b.epoch, 40); mode = b.mode === 'prizes' ? 'prizes' : 'players'; oneEach = !!b.oneEach; askGcash = b.askGcash !== false; // copies from before this was a choice had it on
         if (Number.isFinite(b.endsAt)) endsAt = b.endsAt;
         if (list.length) prizes = list;
-        spinMs = cleanSpin(b.spinMs); byHand = !!b.byHand; names = cleanNames(b.names).slice(0, MAX_SLICES).map(name => ({ name, out: false }));
+        limit = cleanLimit(b.limit) || null; spinMs = cleanSpin(b.spinMs); byHand = !!b.byHand; names = cleanNames(b.names).slice(0, MAX_SLICES).map(name => ({ name, out: false }));
       }
       for (const x of Array.isArray(b.records) ? b.records : [])
         if (x?.dev && !records.has(String(x.dev))) addRecord({ rid: String(x.rid), name: clean(x.name, 24), prize: clean(x.prize, 24), at: Math.min(+x.at || 0, Date.now()), dev: String(x.dev), net: String(x.net), gcash: numberOld({ at: +x.at || 0 }) ? '' : cleanGcash(x.gcash) });
@@ -394,6 +396,11 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
       const ms = cleanSpin(b.ms);
       if (!ms) return reply(res, 'Pick 2 to 30 seconds.', 400);
       spinMs = ms; save(); broadcast(); reply(res);
+    },
+    '/limit': (b, res) => { // nobody already here is removed
+      const n = cleanLimit(b.max);
+      if (n === undefined) return reply(res, `Pick 1 to ${MAX_PLAYERS} people.`, 400);
+      limit = n; save(); broadcast(); reply(res);
     },
     '/ends': (b, res) => {
       const at = cleanEnd(b.at);
@@ -416,6 +423,7 @@ function makeGame(code, pass = null, endsAt = null, zone = null) { // pass: the 
     // Has this browser typed the password lately? Always true for a game without one.
     unlocked(t) { const [exp, mac] = String(t || '').split('.'); return !pass || (+exp > Date.now() && same(mac, passMac(exp))); },
     end: () => ({ at: endsAt, zone }),
+    size: () => players.size,
     newPass() { const exp = Date.now() + PASS_MS; return pass ? `${exp}.${passMac(exp)}` : ''; },
     async checkPassword(pw) { const [salt, hash] = pass.split(':'); return same(await scrypt(pw, salt), hash); },
     handle(route, b, req, res, isHost) {
@@ -477,11 +485,11 @@ function newGame(pass, endsAt, zone) {
 
 // Some hosts slow down an address that asks too often, so pages sharing one take turns.
 const sharing = new Map(); // address -> Map(page -> last seen)
-function waitFor(ip, page) {
+function waitFor(ip, page, size) { // pages of a very big game also ask a little less often
   const now = Date.now(), m = sharing.get(ip) || new Map();
   sharing.set(ip, m); m.set(page, now);
   for (const [k, t] of m) if (now - t > 12000) m.delete(k);
-  return Math.min(8000, Math.max(1000, m.size * 150));
+  return Math.min(8000, Math.max(1000, m.size * 150, size * 5));
 }
 
 const lanIp = () => {
@@ -592,7 +600,7 @@ async function handle(req, res) {
   // The link alone is not enough when the game has a password.
   const isHost = hasKey && !!game?.unlocked(b.pass); b.locked = hasKey && !!game && !isHost;
   if (route === '/poll') {
-    const wait = waitFor(ip, clean(b.id || b.tag, 40));
+    const wait = waitFor(ip, clean(b.id || b.tag, 40), game?.size() || 0);
     if (!game) return json(res, 200, { events: [['missing', {}]], wait });
     res.setHeader('X-Wait', wait);
   }
