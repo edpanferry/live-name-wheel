@@ -46,7 +46,7 @@ p{margin:0}#host{display:grid;gap:14px}#share{display:flex;gap:16px;align-items:
 #qr{flex:none;width:112px}#qr:empty{display:none}#qr svg{display:block;width:100%;height:auto}#link{overflow-wrap:anywhere;font-weight:800}
 label.check{display:flex;gap:10px;align-items:center;min-height:44px}label.check input{width:22px;height:22px;accent-color:var(--ink)}
 #err{color:#9c0d18;font-weight:800}.row{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-@media(max-width:760px),(max-width:1024px) and (orientation:portrait){main{grid-template-columns:minmax(0,1fr);padding-top:16px}main>section{position:static}#stage{width:min(100%,56vh)}}
+@media(max-width:760px),(max-width:1024px) and (orientation:portrait){main{grid-template-columns:minmax(0,1fr);padding-top:16px}main>section{position:relative;top:0}#stage{width:min(100%,56vh)}}
 @media(prefers-reduced-motion:reduce){#banner.win{animation:none}}
 fieldset{border:0;padding:0;margin:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}legend{font-weight:800;padding:0 0 6px}
 fieldset label{display:grid;place-items:center;text-align:center;min-height:48px;padding:4px 8px;border:3px solid var(--ink);border-radius:12px;background:var(--card);font-weight:800;cursor:pointer}
@@ -100,6 +100,13 @@ body:not(.home) h1{padding-right:52px}
 #spinBox label,#spinBox output{font-weight:800}#spinBox output{font-variant-numeric:tabular-nums}#spinLen{display:block;width:100%;height:44px;margin:0;accent-color:var(--red);cursor:pointer}
 #ends{display:flex;align-items:center;gap:12px;flex-wrap:wrap}#clock{display:flex;gap:8px}#clock span{display:grid;justify-items:center;min-width:54px;padding:8px 6px 6px;border-radius:12px;background:var(--ink);color:#fff;font-size:12px;line-height:1.2}#clock b{font:400 24px/1.05 "Lilita One",Impact,sans-serif}
 #banner{margin-top:20px}
+#fullBtn{position:absolute;z-index:3;top:0;left:0;width:48px;padding:0;display:grid;place-items:center}#fullBtn svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}#fullBtn .out,body.full #fullBtn .in{display:none}body.full #fullBtn .out{display:block}
+#fullBtn .tt{right:auto;left:0;bottom:auto;top:calc(100% + 8px)}#fullBtn:focus-visible .tt{visibility:visible;opacity:1}@media(hover:hover){#fullBtn:hover .tt{visibility:visible;opacity:1}}
+body.home #fullBtn,body:not(.full) #bigSpin{display:none}#bigSpin{width:min(420px,100%);margin:18px auto 0;min-height:64px}
+html:has(body.full),body.full{overflow:hidden}body.full main>section{position:fixed;inset:0;z-index:12;min-height:0;padding:16px 20px;background:var(--sun);display:flex;flex-direction:column;justify-content:center;overflow:auto}
+body.full #stage{flex:none;margin:0 auto;width:min(100%,max(200px,calc(100dvh - 215px)))}body.full.spinner #stage{width:min(100%,max(200px,calc(100dvh - 316px)))}body.full #banner{flex:none;width:min(100%,820px);margin-inline:auto;font-size:clamp(26px,5vmin,56px)}body.full #react{flex:none;margin-top:18px}
+body.full #fullBtn{position:fixed;top:calc(14px + env(safe-area-inset-top));left:14px}
+@media(max-height:520px){body.full #stage{width:min(50vw,calc(100dvh - 66px));margin:0}body.full.spinner #stage{width:min(50vw,calc(100dvh - 66px))}body.full main>section{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px 24px;grid-template-rows:1fr auto 1fr;padding-left:76px}body.full #stage{grid-row:1/4}body.full #banner{margin:0;align-self:end}body.full #bigSpin{margin:0 auto;min-height:52px;align-self:center}body.full #react{margin:0;align-self:start}}
 /* spacing */
 .pane{gap:20px}#host fieldset{gap:8px}#make,#enter{gap:12px}#make h2+p{margin-bottom:4px}#make .when{margin-top:6px}#make .go,#enter .main{margin-top:8px}#home{gap:24px}
 #prizeBox{gap:12px}#prizeBox h3{line-height:1.35}#savePrizes{margin-top:4px}#nameBox{gap:10px}#more>div{gap:16px;padding:8px 0 4px}#endBox{gap:10px}#more .when{min-height:36px}
@@ -114,9 +121,11 @@ body:not(.home) h1{padding-right:52px}
 </style></head><body class="{{body}}">
 <main>
 <section>
+  <button type="button" id="fullBtn" aria-label="Full screen" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="in" d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/><path class="out" d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"/></svg><span class="tt" aria-hidden="true">Full screen</span></button>
   <div id="stage"><svg id="pin" viewBox="0 -10 44 66" aria-hidden="true"><path d="M22 54 4 22a20 20 0 1 1 36 0Z" fill="#e8303a" stroke="#23123a" stroke-width="4" stroke-linejoin="round"/><circle cx="22" cy="19" r="6" fill="#fff"/></svg>
   <canvas id="wheel" role="img" aria-label="Wheel of names"></canvas></div>
   <div id="banner" role="status">Connecting…</div>
+  <button type="button" id="bigSpin" class="go" hidden>Spin</button>
   <div id="react" role="group" aria-label="Quick reactions"></div>
 </section>
 <aside>
@@ -310,6 +319,26 @@ $('tabs').onkeydown = e => {
   if (n === undefined) return;
   e.preventDefault(); openTab(list.at(n % list.length)); $('t-' + tab).focus();
 };
+// Full screen: the wheel covers the page, and the whole browser window too where the device allows it.
+let full = false;
+function showFull() {
+  const turn = !prizeTurn() ? !$('spin').hidden && $('spin') : $('mySpin'), b = $('bigSpin');
+  b.hidden = !turn; b.textContent = turn ? turn.textContent : ''; b.disabled = !turn || turn.disabled;
+  document.body.classList.toggle('full', full); document.body.classList.toggle('spinner', full && (!!turn || st.mode === 'prizes' && !!me)); // keeps the wheel's size when a prize spin starts
+}
+// A prize spin that still needs a GCash number is done from the normal page.
+const prizeTurn = () => st.mode === 'prizes' && !!me && !st.mine && !st.needGcash;
+function setFull(on) {
+  if (full === on) return;
+  full = on; showFull();
+  for (const x of document.querySelector('aside').children) if (x.id !== 'chat' && x.id !== 'qrBtn' && x.id !== 'qrBig') x.inert = on;
+  const b = $('fullBtn'), t = on ? 'Exit full screen' : 'Full screen'; b.ariaLabel = t; b.ariaPressed = on; b.querySelector('.tt').textContent = t;
+  if (on) document.documentElement.requestFullscreen?.().catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+$('fullBtn').onclick = () => setFull(!full);
+$('bigSpin').onclick = () => (prizeTurn() ? $('mySpin') : $('spin')).click();
+addEventListener('fullscreenchange', () => document.fullscreenElement || setFull(false));
+addEventListener('keydown', e => e.key === 'Escape' && full && !document.querySelector('dialog[open]') && setFull(false));
 // End times are typed and shown in this device's own time zone.
 // Counts down by the server's clock (`endsIn`), so a device with the wrong time still shows it right.
 let endMark = 0;
@@ -458,6 +487,7 @@ function render() {
   countNames();
   $('savePrizes').disabled = !dirty || !!st.spin; $('t-host').textContent = dirty || namesDirty || endDirty ? 'Setup •' : 'Setup';
   $('spin').disabled = !!st.over || !!st.spin || on.length < 2;
+  showFull();
   $('sitout').checked = !!st.sitOut; $('reset').hidden = !entries().some(p => p.out);
 }
 
